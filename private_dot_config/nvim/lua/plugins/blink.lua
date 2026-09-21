@@ -25,7 +25,7 @@ return {
 
         list = {
           selection = {
-            preselect = true,
+            preselect = false,
           },
         },
       },

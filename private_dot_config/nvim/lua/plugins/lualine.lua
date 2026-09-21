@@ -2,7 +2,6 @@ return {
   "nvim-lualine/lualine.nvim",
   event = "VeryLazy",
   init = function()
-    -- [Your existing init code for statusline loading...]
     vim.g.lualine_laststatus = vim.o.laststatus
     if vim.fn.argc(-1) > 0 then
       vim.o.statusline = " "
@@ -82,6 +81,12 @@ return {
           { LazyVim.lualine.pretty_path() },
         },
         lualine_x = {
+          {
+            function()
+              return vim.b.format_compile and "C" or ""
+            end,
+            color = { fg = "#888888" },
+          },
           -- ADDED VIMTEX STATUS HERE
           {
             function()

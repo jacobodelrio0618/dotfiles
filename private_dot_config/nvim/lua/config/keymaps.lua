@@ -218,13 +218,13 @@ vim.api.nvim_create_autocmd("CursorMoved", {
 
 vim.keymap.set("n", "<F1>", function()
   if vim.opt.textwidth:get() == 70 then
-    vim.opt.textwidth = 90
-    print("Textwidth: 90")
+    vim.opt.textwidth = 87
+    print("Textwidth: 87")
   else
     vim.opt.textwidth = 70
     print("Textwidth: 70")
   end
-end, { desc = "Toggle textwidth between 70 and 90" })
+end, { desc = "Toggle textwidth between 70 and 87" })
 
 local set = vim.keymap.set
 
@@ -331,27 +331,561 @@ end, { desc = "Previous spelling suggestion" })
 
 -- FORMATTING
 
+-- LaTeX formatting/compilation toggle
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = { "tex", "plaintex", "latex", "sty" },
+  callback = function(args)
+    -- Each LaTeX-related buffer starts with compile mode OFF
+    vim.b[args.buf].format_compile = false
+
+    -- Toggle Format + Compile
+    vim.keymap.set("n", "\\lf", function()
+      vim.b.format_compile = not vim.b.format_compile
+
+      vim.notify(vim.b.format_compile and "Format + Compile: ON" or "Format + Compile: OFF")
+    end, {
+      buffer = args.buf,
+      desc = "Toggle Format + Compile",
+    })
+
+    -- Custom Format + Save
+    vim.keymap.set({ "i", "x", "n", "s" }, "<C-s>", function()
+      local lualine = require("lualine")
+
+      -- Hide Lualine
+      lualine.hide({
+        place = { "statusline" },
+        unhide = false,
+      })
+
+      -- Native statusline
+      vim.o.statusline = " Writing"
+      vim.cmd("redrawstatus!")
+
+      vim.schedule(function()
+        -- Format
+        LazyVim.format({ force = true })
+
+        -- Save
+        vim.cmd("silent write")
+
+        -- Single-shot compile when enabled
+        if vim.b.format_compile then
+          vim.cmd("VimtexCompileSS")
+        end
+
+        -- Keep native statusline visible
+        vim.defer_fn(function()
+          lualine.hide({
+            place = { "statusline" },
+            unhide = true,
+          })
+
+          lualine.refresh({
+            force = true,
+          })
+
+          vim.cmd("redrawstatus!")
+        end, 10)
+      end)
+    end, {
+      buffer = args.buf,
+      desc = "Format and Save",
+    })
+  end,
+})
+
+-- Generic Format + Save
 vim.keymap.set({ "i", "x", "n", "s" }, "<C-s>", function()
-  -- 1. Display eco notification before formatting starts
-  vim.api.nvim_echo({
-    { " Prettier ", "String" },
-    { "Formatting and saving...", "MoreMsg" },
-  }, false, {})
-  vim.cmd("redraw")
+  local lualine = require("lualine")
 
-  -- 2. Trigger LazyVim's default format pipeline (unchanged)
-  LazyVim.format({ force = true })
+  lualine.hide({
+    place = { "statusline" },
+    unhide = false,
+  })
 
-  -- 3. Save the file silently
-  vim.cmd("silent write")
+  vim.o.statusline = " Writing"
+  vim.cmd("redrawstatus!")
 
-  -- 4. Display eco success state and fade out after 1.5 seconds
-  vim.api.nvim_echo({
-    { " Prettier ", "String" },
-    { "Formatted and saved!", "DiagnosticOk" },
-  }, false, {})
+  vim.schedule(function()
+    LazyVim.format({ force = true })
+    vim.cmd("silent write")
 
-  vim.defer_fn(function()
-    vim.cmd("echo ''")
-  end, 1500)
-end, { desc = "Format and Save with Eco Echo" })
+    vim.defer_fn(function()
+      lualine.hide({
+        place = { "statusline" },
+        unhide = true,
+      })
+
+      lualine.refresh({
+        force = true,
+      })
+
+      vim.cmd("redrawstatus!")
+    end, 10)
+  end)
+end, {
+  desc = "Format and Save",
+})
+
+-- LaTeX-specific behavior
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = { "tex", "plaintex", "latex", "sty" },
+  callback = function(args)
+    vim.b[args.buf].format_compile = false
+
+    -- Toggle single-shot compilation
+    vim.keymap.set("n", "<leader>lf", function()
+      vim.b.format_compile = not vim.b.format_compile
+
+      vim.notify(vim.b.format_compile and "Format + Compile: ON" or "Format + Compile: OFF")
+    end, {
+      buffer = args.buf,
+      desc = "Toggle Format + Compile",
+    })
+
+    -- Override <C-s> for LaTeX
+    vim.keymap.set({ "i", "x", "n", "s" }, "<C-s>", function()
+      local lualine = require("lualine")
+
+      lualine.hide({
+        place = { "statusline" },
+        unhide = false,
+      })
+
+      vim.o.statusline = " Formatting and writing"
+      vim.cmd("redrawstatus!")
+
+      vim.schedule(function()
+        LazyVim.format({ force = true })
+        vim.cmd("silent write")
+
+        if vim.b.format_compile then
+          vim.cmd("VimtexCompileSS")
+        end
+
+        vim.defer_fn(function()
+          lualine.hide({
+            place = { "statusline" },
+            unhide = true,
+          })
+
+          lualine.refresh({
+            force = true,
+          })
+
+          vim.cmd("redrawstatus!")
+        end, 10)
+      end)
+    end, {
+      buffer = args.buf,
+      desc = "Format and Save",
+    })
+  end,
+})
+
+--- Override LazyVim's formatting to behave coherently with the writing custom command
+
+vim.keymap.set({ "i", "x", "n", "s" }, "<leader>cf", function()
+  local lualine = require("lualine")
+
+  lualine.hide({
+    place = { "statusline" },
+    unhide = false,
+  })
+
+  vim.o.statusline = " Formatting"
+  vim.cmd("redrawstatus!")
+
+  vim.schedule(function()
+    LazyVim.format({ force = true })
+
+    vim.defer_fn(function()
+      lualine.hide({
+        place = { "statusline" },
+        unhide = true,
+      })
+
+      lualine.refresh({
+        force = true,
+      })
+
+      vim.cmd("redrawstatus!")
+    end, 10)
+  end)
+end, {
+  desc = "Format",
+})
+
+--- PAPIS
+
+--- PAPIS ADD
+vim.keymap.set("n", "<leader>pa", function()
+  local title = vim.fn.input("Title: ")
+
+  if title == "" then
+    return
+  end
+
+  local output = vim.fn.system({
+    "papis",
+    "-l",
+    "Bibliography",
+    "add",
+    "--set",
+    "title",
+    title,
+    "--git",
+  })
+
+  if vim.v.shell_error ~= 0 then
+    vim.notify("Papis failed:\n" .. output, vim.log.levels.ERROR)
+    return
+  end
+
+  -- Papis reports the newly created document directory here:
+  -- Document folder is '/path/to/document'
+  local folder = output:match("Document folder is '([^']+)'")
+
+  if not folder then
+    vim.notify("Papis created the entry, but its document folder could not be found.\n" .. output, vim.log.levels.ERROR)
+    return
+  end
+
+  local info_file = folder .. "/info.yaml"
+
+  if vim.fn.filereadable(info_file) == 0 then
+    vim.notify("Papis created the entry, but info.yaml was not found:\n" .. info_file, vim.log.levels.ERROR)
+    return
+  end
+
+  -- Open info.yaml in the current Neovim instance.
+  vim.cmd("edit " .. vim.fn.fnameescape(info_file))
+
+  vim.notify("Papis entry created.", vim.log.levels.INFO)
+end, { desc = "Papis: add entry" })
+
+--- PAPIS REF
+vim.keymap.set("n", "<leader>pr", function()
+  local bufnr = vim.api.nvim_get_current_buf()
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+
+  local author
+  local year
+  local ref_line
+
+  for n, line in ipairs(lines) do
+    local a = line:match("^author:%s*(.+)$")
+    local y = line:match("^year:%s*(.+)$")
+
+    if a then
+      author = a
+    end
+
+    if y then
+      year = y
+    end
+
+    if line:match("^ref:%s*") then
+      ref_line = n
+    end
+  end
+
+  if not author or author == "" then
+    vim.notify("No author field found.", vim.log.levels.ERROR)
+    return
+  end
+
+  if not year or year == "" then
+    vim.notify("No year field found.", vim.log.levels.ERROR)
+    return
+  end
+
+  -- First surname: everything before the first comma.
+  local surname = author:match("^%s*([^,]+)")
+
+  if not surname then
+    vim.notify("Could not determine surname from author field.", vim.log.levels.ERROR)
+    return
+  end
+
+  -- Remove spaces and punctuation from the surname.
+  surname = surname:gsub("[%s%p]", "")
+
+  local base = surname .. year
+  local candidate = base
+  local suffix = 0
+
+  -- Look through every Papis info.yaml for existing refs.
+  local files = vim.fn.glob(vim.fn.expand("~/Documents/Bibliography") .. "/**/info.yaml", false, true)
+
+  local used = {}
+
+  for _, file in ipairs(files) do
+    if file ~= vim.api.nvim_buf_get_name(bufnr) then
+      for line in io.lines(file) do
+        local ref = line:match("^ref:%s*(.+)$")
+
+        if ref then
+          ref = vim.trim(ref)
+          used[ref] = true
+        end
+      end
+    end
+  end
+
+  while used[candidate] do
+    suffix = suffix + 1
+    candidate = base .. string.char(string.byte("a") + suffix - 1)
+  end
+
+  local new_ref = "ref: " .. candidate
+
+  if ref_line then
+    lines[ref_line] = new_ref
+  else
+    -- Put ref immediately after year.
+    local year_line
+
+    for n, line in ipairs(lines) do
+      if line:match("^year:%s*") then
+        year_line = n
+        break
+      end
+    end
+
+    if year_line then
+      table.insert(lines, year_line + 1, new_ref)
+    else
+      table.insert(lines, new_ref)
+    end
+  end
+
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
+  vim.cmd("write")
+
+  vim.notify("Papis ref: " .. candidate, vim.log.levels.INFO)
+end, { desc = "Papis: generate ref" })
+
+--- PAPIS EXPORT
+vim.keymap.set("n", "<leader>pE", function()
+  local current_dir = vim.fn.expand("%:p:h")
+  local project_dir = current_dir
+
+  -- Walk upward looking for main.tex.
+  while project_dir ~= "/" do
+    if vim.fn.filereadable(project_dir .. "/main.tex") == 1 then
+      break
+    end
+
+    local parent = vim.fn.fnamemodify(project_dir, ":h")
+
+    if parent == project_dir then
+      project_dir = nil
+      break
+    end
+
+    project_dir = parent
+  end
+
+  if not project_dir then
+    vim.notify("Could not find project root: no main.tex found", vim.log.levels.ERROR)
+    return
+  end
+
+  local project_tag = vim.fn.input("Papis tag: ")
+
+  if project_tag == "" then
+    return
+  end
+
+  local bib_file = project_dir .. "/bibliography.bib"
+
+  -- Remove the old generated bibliography.
+  if vim.fn.filereadable(bib_file) == 1 then
+    vim.fn.delete(bib_file)
+  end
+
+  vim.notify("Refreshing Papis cache…")
+
+  vim.fn.jobstart({
+    "papis",
+    "-l",
+    "Bibliography",
+    "cache",
+    "reset",
+  }, {
+    stdout_buffered = true,
+    stderr_buffered = true,
+
+    on_stderr = function(_, data)
+      if data then
+        for _, line in ipairs(data) do
+          if line ~= "" then
+            vim.schedule(function()
+              vim.notify("Papis: " .. line, vim.log.levels.WARN)
+            end)
+          end
+        end
+      end
+    end,
+
+    on_exit = function(_, cache_exit_code)
+      if cache_exit_code ~= 0 then
+        vim.schedule(function()
+          vim.notify("Papis cache refresh failed (exit code " .. cache_exit_code .. ")", vim.log.levels.ERROR)
+        end)
+        return
+      end
+
+      vim.schedule(function()
+        vim.notify("Finding entries tagged " .. project_tag .. "…")
+      end)
+
+      -- Get every document's Papis ID and tags.
+      vim.fn.jobstart({
+        "papis",
+        "-l",
+        "Bibliography",
+        "list",
+        "--all",
+        "--format",
+        "{doc[papis_id]}|{doc[tags]}",
+      }, {
+        stdout_buffered = true,
+        stderr_buffered = true,
+
+        on_stdout = function(_, data)
+          if not data then
+            return
+          end
+
+          local matching_ids = {}
+
+          for _, line in ipairs(data) do
+            if line ~= "" then
+              local id, tags = line:match("^([^|]+)|(.+)$")
+
+              if id and tags then
+                id = vim.trim(id)
+
+                -- Papis prints tags like:
+                -- ['350', 'other']
+                for tag in tags:gmatch("[^%[%],%s]+") do
+                  tag = tag:gsub("'", ""):gsub('"', "")
+
+                  if tag == project_tag then
+                    table.insert(matching_ids, id)
+                    break
+                  end
+                end
+              end
+            end
+          end
+
+          if #matching_ids == 0 then
+            vim.schedule(function()
+              vim.notify("No Papis entries found for tag: " .. project_tag, vim.log.levels.WARN)
+            end)
+            return
+          end
+
+          vim.schedule(function()
+            vim.notify("Exporting " .. #matching_ids .. " entries…")
+          end)
+
+          -- Export each document separately.
+          -- Papis export accepts only one QUERY argument.
+          local function export_next(index)
+            if index > #matching_ids then
+              vim.schedule(function()
+                if vim.fn.filereadable(bib_file) == 1 then
+                  -- Pretty-print the generated BibTeX:
+                  -- put a blank line between entries.
+                  local content = table.concat(vim.fn.readfile(bib_file), "\n")
+
+                  content = content:gsub("}%s*@", "}\n\n@")
+
+                  vim.fn.writefile(vim.split(content, "\n"), bib_file)
+
+                  vim.notify("Bibliography exported → " .. bib_file, vim.log.levels.INFO)
+                else
+                  vim.notify("Bibliography export failed: output file was not created", vim.log.levels.ERROR)
+                end
+              end)
+
+              return
+            end
+
+            local cmd = {
+              "papis",
+              "-l",
+              "Bibliography",
+              "export",
+              "--format",
+              "bibtex",
+              "--out",
+              bib_file,
+            }
+
+            -- Append every entry after the first one.
+            if index > 1 then
+              table.insert(cmd, "--append")
+            end
+
+            table.insert(cmd, "papis_id:" .. matching_ids[index])
+
+            vim.fn.jobstart(cmd, {
+              stdout_buffered = true,
+              stderr_buffered = true,
+
+              on_stderr = function(_, export_data)
+                if export_data then
+                  for _, line in ipairs(export_data) do
+                    if line ~= "" then
+                      vim.schedule(function()
+                        vim.notify("Papis: " .. line, vim.log.levels.WARN)
+                      end)
+                    end
+                  end
+                end
+              end,
+
+              on_exit = function(_, export_exit_code)
+                if export_exit_code ~= 0 then
+                  vim.schedule(function()
+                    vim.notify(
+                      "Bibliography export failed for "
+                        .. matching_ids[index]
+                        .. " (exit code "
+                        .. export_exit_code
+                        .. ")",
+                      vim.log.levels.ERROR
+                    )
+                  end)
+                  return
+                end
+
+                export_next(index + 1)
+              end,
+            })
+          end
+
+          export_next(1)
+        end,
+
+        on_stderr = function(_, data)
+          if data then
+            for _, line in ipairs(data) do
+              if line ~= "" then
+                vim.schedule(function()
+                  vim.notify("Papis: " .. line, vim.log.levels.WARN)
+                end)
+              end
+            end
+          end
+        end,
+      })
+    end,
+  })
+end, { desc = "Papis: export project bibliography" })
