@@ -1,0 +1,15 @@
+[settings]
+default-library = Bibliography
+use-cache = false
+
+[Bibliography]
+dir = /home/jacobodelrio/Documents/Bibliography
+opentool = sioyek
+editor = nvim
+use-git = true
+notes-name = notes.tex
+database-backend = papis
+bibtex-unicode = true
+multiple-authors-format = {au[family]}, {au[given]}
+citations-file-name = item.bib
+

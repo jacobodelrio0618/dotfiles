@@ -28,7 +28,8 @@ sudo apt install -y \
 python3 -m pip install --user \
   Mopidy-MPD \
   mopidy-tidal \
-  tidalapi
+  tidalapi \
+  papis
 
 # Install sptlrx for synced lyrics.
 go install github.com/raitonoberu/sptlrx@v1.3.1
