@@ -4,7 +4,7 @@
 
 vim.opt.spell = true
 vim.opt.spelllang = { "it", "en_gb" }
-vim.opt.textwidth = 87
+vim.opt.textwidth = 70
 vim.opt.wrap = true
 vim.opt.linebreak = true
 vim.opt.breakindent = true
@@ -15,6 +15,8 @@ vim.opt.tabstop = 2
 vim.opt.softtabstop = 2
 vim.opt.shiftwidth = 2
 vim.opt.conceallevel = 0
+vim.opt.cmdheight = 1
+vim.opt.laststatus = 3
 
 require("config.neovide")
 

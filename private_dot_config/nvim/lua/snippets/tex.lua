@@ -18,125 +18,30 @@ return {
   s("\\dm", {
     t({ "", "\\[%" }), -- Start of command
     t({ "", "  " }), -- New line and 2 spaces of indentation
-    i(1), -- 3) First tabstop (content)
+    i(0), -- Cursor lands here and exits snippet mode
     t({ "", "\\]%" }), -- New line and end of command
-    i(0), -- 3) Tabstop right beside the closing bracket
-  }),
-  -- Environments
-  s("\\bse", {
-    t({ "%", "" }), -- 1) Comment sign and 2) New line
-    t("\\begin{bsqenv}"), -- Start of environment
-    t({ "", "  " }), -- New line and 2 spaces of indentation
-    i(1), -- 3) First tabstop (content)
-    t({ "", "\\end{bsqenv}" }), -- New line and end of environment
-    i(2), -- 3) Tabstop right beside the closing bracket
-    t(" % "), -- 4) Space and comment sign
-    t({ "", "" }), -- 5) New line
-    i(0), -- Final position to keep typing
   }),
 
-  s("\\ftn", {
-    t({ "", "\\begin{ftnenv}" }), -- Start of environment
-    t({ "", "  " }), -- New line and 2 spaces of indentation
-    i(1), -- 3) First tabstop (content)
-    t({ "", "\\end{ftnenv}" }), -- New line and end of environment
-    i(2), -- 3) Tabstop right beside the closing bracket
-    t(" % "), -- 4) Space and comment sign
-    t({ "", "" }), -- 5) New line
-    i(0), -- Final position to keep typing
-  }),
-
-  s("\\bqo", {
-    t({ "\\begin{bqenv}", "" }), -- 1) Comment signs + 2) New line & start
-    t("[{{\\autocite["), -- Start of autocite
-    i(2), -- Tabstop 2: Page/Postnote
-    t("]{"), -- Separator
-    i(1), -- Tabstop 1: Citation Key
-    t("}}}]%"), -- Closing brackets + Comment
-    t({ "", "  " }), -- New line + 4 spaces indent (or 2, as preferred)
-    i(3), -- Tabstop 3: Content
-    t({ "", "\\end{bqenv}" }), -- End of environment
-    i(0), -- Tabstop 0: Beside closing bracket
-    t(" %"), -- Comment sign
-  }),
-
-  s("\\tqo", {
-    t({ "%", "\\begin{textqenv}", "  " }), -- 1) Comment + Start + 2 spaces indent
-    i(1), -- Tabstop 1: Environment content
-    t({ "", "\\end{textqenv}" }), -- End of environment
-    i(2), -- Tabstop 2: Right beside the bracket
-    t(" %"), -- Space and comment sign
-    t({ "", "%", "" }), -- 5) New line with comment + Final new line
-    i(0), -- Tabstop 0: Where you keep typing
-  }),
-
-  -- Commands
-
-  s("\\auc", {
-    t({ " %", "\\autocite[" }),
-    i(2),
-    t("]{"),
-    i(1),
-    t("}"),
-    i(3),
-    t({ "%", "" }),
-    i(0),
-  }),
-
-  s("\\cfr", {
-    t({ " %", "\\autocite[\\autocap{c}fr." }),
-    t("]["),
-    i(2),
-    t("]{"),
-    i(1),
-    t("}"),
-    i(3),
-    t({ "%", "" }),
-    i(0),
-  }),
-
-  s("\\ipe", {
-    t("\\InitPerson"),
-    i(3),
-    t("{"),
-    i(1),
-    t("}{"),
-    i(2),
-    t("}"),
-    i(0),
-  }),
-
-  s("\\per", {
-    t("\\Person{"),
-    i(1),
-    t("}"),
-    i(0),
-  }),
-
-  s("latin", {
+  s("\\latin", {
     t("\\textlatin{\\textit{"),
-    i(1),
-    t("}}"),
     i(0),
+    t("}}"),
   }),
 
-  s("greek", {
+  s("\\greek", {
     t("\\textgreek{"),
-    i(1),
-    t("}"),
     i(0),
+    t("}"),
   }),
 
   s("\\are", {
     t("\\autoref{"),
-    i(1),
-    t("}"),
     i(0),
+    t("}"),
   }),
-
   -- Subfile Snippet
 
-  s("sub", {
+  s("\\sub", {
     t({
       "\\documentclass[../main.tex]{subfiles}%",
       "\\ifSubfilesClassLoaded{\\addbibresource{../bibliography.bib}}{}",
@@ -153,12 +58,12 @@ return {
 
   -- Beamer Snippets
 
-  s("fra", {
-    t({ "", "\\begin{frame}" }),
+  s("\\fra", {
+    t({ "\\begin{frame}" }),
     i(1), -- Title position
     t({ "", "\t" }),
     i(2), -- Content position
-    t({ "", "\\end{frame}", "" }),
+    t({ "", "\\end{frame}" }),
     i(0), -- Final exit point after the frame
   }),
 
@@ -327,32 +232,39 @@ return {
   -- s("\\q", { t("\\bsq{"), i(1), t("}") }),
 
   s({
-    trig = "\\m",
+    trig = "\\ms",
     snippetType = "autosnippet",
     wordTrig = false,
-    hidden = true,
-  }, { t("$"), i(1, " "), t("$") }),
+    hidden = false,
+  }, { t("$"), i(0, " "), t("$") }),
 
   s({
     trig = "\\is",
     snippetType = "autosnippet",
     wordTrig = false,
-    hidden = true,
-  }, { t("\\textit{"), i(1), t("}") }),
+    hidden = false,
+  }, { t("\\textit{"), i(0), t("}") }),
 
   s({
     trig = "\\es",
     snippetType = "autosnippet",
     wordTrig = false,
-    hidden = true,
-  }, { t("\\emph{"), i(1), t("}") }),
+    hidden = false,
+  }, { t("\\emph{"), i(0), t("}") }),
 
   s({
-    trig = "\\q",
+    trig = "\\qs",
     snippetType = "autosnippet",
     wordTrig = false,
-    hidden = true,
-  }, { t("\\bsq{"), i(1), t("}") }),
+    hidden = false,
+  }, { t("\\bsq{"), i(0), t("}") }),
+
+  s({
+    trig = "\\ts",
+    snippetType = "autosnippet",
+    wordTrig = false,
+    hidden = false,
+  }, { t("\\textquote{"), i(0), t("}") }),
 
   s( --
     { trig = "o0", wordTrig = false, snippetType = "autosnippet", hidden = true }, --
@@ -373,6 +285,156 @@ return {
     { trig = "³", wordTrig = false, snippetType = "autosnippet", hidden = true }, --
     { t("("), i(1), t(")") } --
   ),
+
+  -- Environments
+  --
+  s({
+    trig = "\\bse",
+    snippetType = "autosnippet",
+    wordTrig = false,
+  }, {
+    t("\\begin{bsqenv}"),
+    t({ "", "  " }),
+    i(1, "TEXT"),
+    t({ "", "\\end{bsqenv}" }),
+    i(2),
+    t({ "" }),
+    i(0, "PUNCT"),
+  }),
+
+  s({
+    trig = "\\ftn",
+    snippetType = "autosnippet",
+    wordTrig = false,
+  }, {
+    t({ "\\begin{ftnenv}" }),
+    t({ "", "  " }),
+    i(1, "TEXP"),
+    t({ "", "\\end{ftnenv}" }),
+    i(2, "PUNCT"),
+    t({ "" }),
+    i(0),
+  }),
+
+  s({
+    trig = "\\bqo",
+    snippetType = "autosnippet",
+    wordTrig = false,
+  }, {
+    t({ "\\begin{bqenv}", "" }),
+    t("[{{\\autocite["),
+    i(2, "POST"),
+    t("]{"),
+    i(1, "", {
+      node_callbacks = {
+        [events.enter] = function()
+          vim.schedule(function()
+            vim.schedule(function()
+              require("blink.cmp").show()
+            end)
+          end)
+        end,
+      },
+    }),
+    t("}}}"),
+    i(4, "PUNCT"),
+    t("]%"),
+    t({ "", "  " }),
+    i(3, "TEXT"),
+    t({ "", "\\end{bqenv}~%" }),
+    i(0),
+  }),
+
+  s({
+    trig = "\\tqe",
+    snippetType = "autosnippet",
+    wordTrig = false,
+  }, {
+    t({ "\\begin{textqenv}", "  " }),
+    i(1, "TEXT"),
+    t({ "", "\\end{textqenv}" }),
+    i(2, "PUNCT"),
+    t({ "" }),
+    i(0),
+  }),
+
+  -- Commands
+
+  s({
+    trig = "\\auc",
+    snippetType = "autosnippet",
+    wordTrig = false,
+  }, {
+    t({ "%", "\\autocite[" }),
+    i(2, "POST"),
+    t("]{"),
+    i(1, "", {
+      node_callbacks = {
+        [events.enter] = function()
+          vim.schedule(function()
+            vim.schedule(function()
+              require("blink.cmp").show()
+            end)
+          end)
+        end,
+      },
+    }),
+    t("}"),
+    i(3, "PUNCT"),
+    t({ "%", "" }),
+    i(0),
+  }),
+
+  s({
+    trig = "\\cfr",
+    snippetType = "autosnippet",
+    wordTrig = false,
+  }, {
+    t({ " %", "\\autocite[\\autocap{c}fr." }),
+    t("]["),
+    i(2, "POST"),
+    t("]{"),
+    i(1, "", {
+      node_callbacks = {
+        [events.enter] = function()
+          vim.schedule(function()
+            vim.schedule(function()
+              require("blink.cmp").show()
+            end)
+          end)
+        end,
+      },
+    }),
+    t("}"),
+    i(3, "PUNCT"),
+    t({ " %" }),
+    i(0),
+  }),
+  s({
+    trig = "\\ipe",
+    snippetType = "autosnippet",
+    wordTrig = false,
+  }, {
+    t("\\InitPerson"),
+    i(3),
+    t("{"),
+    i(1),
+    t("}{"),
+    i(2),
+    t("}"),
+    i(0),
+  }),
+
+  s({
+    trig = "\\per",
+    snippetType = "autosnippet",
+    wordTrig = false,
+  }, {
+    t("\\Person{"),
+    i(1),
+    t("}"),
+    i(0),
+  }),
 
   -- Math Mode
   s(

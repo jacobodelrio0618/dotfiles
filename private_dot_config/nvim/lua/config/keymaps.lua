@@ -6,23 +6,6 @@
 -- Terminal Font
 -- =========================
 
-local function scale_alacritty(size)
-  -- We use the full path to the property and ensure it's treated as an override
-  local cmd = string.format("alacritty msg config -o font.size=%s", size)
-
-  -- Use vim.loop.spawn for a more 'detached' execution if jobstart is being weird
-  vim.fn.jobstart(cmd, {
-    on_exit = function(_, code)
-      if code ~= 0 then
-        -- If -o fails again, fall back to the standard version
-        vim.fn.jobstart(string.format("alacritty msg config font.size=%s", size))
-      end
-    end,
-  })
-end
-
-local is_font_big = true
-
 vim.keymap.set("n", "<F2>", function()
   is_font_big = not is_font_big
   local size = is_font_big and 12.5 or 9.5
@@ -125,16 +108,12 @@ end, { silent = true, noremap = true })
 
 -- ALT+TAB: Snippet Expansion & Forward Placeholder Jumps
 vim.keymap.set({ "i", "s" }, "<M-Tab>", function()
-  if ls.expand_or_locally_jumpable() then
-    ls.expand_or_jump()
-  end
+  ls.jump(1)
 end, { silent = true, noremap = true })
 
 -- ALT+Q: Snippet Backward Placeholder Jumps
 vim.keymap.set({ "i", "s" }, "<M-q>", function()
-  if ls.locally_jumpable(-1) then
-    ls.jump(-1)
-  end
+  ls.jump(-1)
 end, { silent = true, noremap = true })
 
 -- ENTER (<CR>): Dedicated to Blink Selections & Menu Accepts
@@ -150,28 +129,6 @@ end, { silent = true, noremap = true })
 -- ====================================================================
 -- 3. UTILITY BINDINGS
 -- ====================================================================
-
--- vim.keymap.set({ "i", "s" }, "<C-E>", function()
---   if ls.choice_active() then
---     ls.change_choice(1)
---   end
--- end)
---
--- vim.keymap.set("i", "<C-J>", function()
---   if blink.is_visible() then
---     blink.select_next()
---   end
--- end)
---
--- vim.keymap.set("i", "<C-K>", function()
---   if blink.is_visible() then
---     blink.select_prev()
---   end
--- end)
-
--- -- Command-line mode
--- vim.keymap.set("c", "<C-J>", "<C-N>", { desc = "Next command-line completion" })
--- vim.keymap.set("c", "<C-K>", "<C-P>", { desc = "Previous command-line completion" })
 
 -- LuaSnip choice selection
 vim.keymap.set({ "i", "s" }, "<C-E>", function()
@@ -198,35 +155,6 @@ end)
 vim.keymap.set({ "i", "c" }, "<C-Space>", function()
   blink.show()
 end)
-
--- ====================================================================
--- 4. AUTO-UNLINK FOR ESCAPING TRACKS
--- ====================================================================
-
-vim.api.nvim_create_autocmd("CursorMoved", {
-  callback = function()
-    local session = require("luasnip").session
-    if session and session.current_nodes[vim.api.nvim_get_current_buf()] and not ls.locally_jumpable() then
-      ls.unlink_current()
-    end
-  end,
-})
-
--- =========================
--- Textwidth Adjustment
--- =========================
-
-vim.keymap.set("n", "<F1>", function()
-  if vim.opt.textwidth:get() == 70 then
-    vim.opt.textwidth = 87
-    print("Textwidth: 87")
-  else
-    vim.opt.textwidth = 70
-    print("Textwidth: 70")
-  end
-end, { desc = "Toggle textwidth between 70 and 87" })
-
-local set = vim.keymap.set
 
 -- =========================
 -- Quick Spell-Check Corrections
@@ -339,11 +267,18 @@ vim.api.nvim_create_autocmd("FileType", {
     vim.b[args.buf].format_compile = false
 
     -- Toggle Format + Compile
-    vim.keymap.set("n", "\\lf", function()
+    local function toggle_format_compile()
       vim.b.format_compile = not vim.b.format_compile
 
       vim.notify(vim.b.format_compile and "Format + Compile: ON" or "Format + Compile: OFF")
-    end, {
+    end
+
+    vim.keymap.set("n", "\\lf", toggle_format_compile, {
+      buffer = args.buf,
+      desc = "Toggle Format + Compile",
+    })
+
+    vim.keymap.set({ "n", "i" }, "<F1>", toggle_format_compile, {
       buffer = args.buf,
       desc = "Toggle Format + Compile",
     })
@@ -422,7 +357,7 @@ vim.keymap.set({ "i", "x", "n", "s" }, "<C-s>", function()
       })
 
       vim.cmd("redrawstatus!")
-    end, 10)
+    end, 5)
   end)
 end, {
   desc = "Format and Save",
@@ -475,7 +410,7 @@ vim.api.nvim_create_autocmd("FileType", {
           })
 
           vim.cmd("redrawstatus!")
-        end, 10)
+        end, 5)
       end)
     end, {
       buffer = args.buf,
@@ -486,7 +421,7 @@ vim.api.nvim_create_autocmd("FileType", {
 
 --- Override LazyVim's formatting to behave coherently with the writing custom command
 
-vim.keymap.set({ "i", "x", "n", "s" }, "<leader>cf", function()
+vim.keymap.set({ "x", "n", "s" }, "<leader>cf", function()
   local lualine = require("lualine")
 
   lualine.hide({
@@ -889,3 +824,108 @@ vim.keymap.set("n", "<leader>pE", function()
     end,
   })
 end, { desc = "Papis: export project bibliography" })
+
+local vimtex_snacks = require("vimtex.snacks")
+local toc_source = vimtex_snacks.source
+
+-- Preserve the original VimTeX finder
+local original_finder = vimtex_snacks._toc_original_finder or toc_source.finder
+
+vimtex_snacks._toc_original_finder = original_finder
+
+-- Extend the original finder
+toc_source.finder = function(opts)
+  opts = opts or {}
+
+  -- Let VimTeX handle its native filtering and numbering
+  local items = original_finder(opts)
+
+  local ok, entries = pcall(vim.fn["vimtex#parser#toc"])
+  if not ok then
+    return items
+  end
+
+  local function file_key(file)
+    return vim.fs.normalize(vim.fn.fnamemodify(file, ":p"))
+  end
+
+  -- Calculate actual TOC depth from VimTeX's number metadata
+  local function section_depth(number)
+    if type(number) ~= "table" then
+      return 0
+    end
+
+    local fields = {
+      "part",
+      "chapter",
+      "section",
+      "subsection",
+      "subsubsection",
+      "subsubsubsection",
+      "paragraph",
+      "subparagraph",
+    }
+
+    local first, last
+
+    for i, field in ipairs(fields) do
+      local value = tonumber(number[field]) or 0
+
+      if value ~= 0 then
+        first = first or i
+        last = i
+      end
+    end
+
+    return first and (last - first) or 0
+  end
+
+  local depths = {}
+  local last_depth_by_file = {}
+  local current_depth = 0
+
+  -- Associate every entry with its section hierarchy
+  for _, entry in ipairs(entries) do
+    local file = file_key(entry.file)
+    local key = file .. ":" .. tostring(entry.line or 1)
+
+    if entry.type == "content" then
+      current_depth = section_depth(entry.number)
+      last_depth_by_file[file] = current_depth
+      depths[key] = current_depth
+    elseif entry.type == "label" then
+      -- Inherit the preceding section in the same file.
+      -- Fall back to the current parent section if necessary.
+      depths[key] = last_depth_by_file[file] or current_depth
+    end
+  end
+
+  -- Attach indentation metadata to Snacks items
+  for i, item in ipairs(items) do
+    local key = file_key(item.file) .. ":" .. tostring(item.pos[1])
+
+    item.depth = depths[key] or 0
+    item.original_order = i
+  end
+
+  -- TODOs first, preserving their original relative order
+  table.sort(items, function(a, b)
+    local a_todo = a.type == "todo"
+    local b_todo = b.type == "todo"
+
+    if a_todo ~= b_todo then
+      return a_todo
+    end
+
+    return a.original_order < b.original_order
+  end)
+
+  for _, item in ipairs(items) do
+    item.original_order = nil
+  end
+
+  return items
+end
+vim.keymap.set("n", "<leader>fs", function()
+  require("snacks").vimtex_toc()
+end, { desc = "VimTeX TOC" })

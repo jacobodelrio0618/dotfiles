@@ -9,7 +9,7 @@ sudo apt update
 sudo apt install -y \
   git curl fzf ripgrep xclip wl-clipboard \
   xmonad libghc-xmonad-contrib-dev xmobar \
-  polybar picom alacritty kitty rofi hsetroot \
+  polybar picom kitty rofi hsetroot \
   sioyek zathura brightnessctl xbacklight \
   build-essential cmake pkg-config python3-pip npm fd-find \
   golang-go
@@ -30,8 +30,5 @@ python3 -m pip install --user \
   mopidy-tidal \
   tidalapi \
   papis
-
-# Install sptlrx for synced lyrics.
-go install github.com/raitonoberu/sptlrx@v1.3.1
 
 echo "Setup complete, whore"

@@ -18,14 +18,14 @@ import XMonad.Layout.BinarySpacePartition
 import XMonad.Layout.PerWorkspace
 
 import qualified XMonad.StackSet as W
-import qualified Data.Map       as M
+import qualified Data.Map        as M
 
 
 import Graphics.X11.ExtraTypes.XF86 (xF86XK_PowerOff)
 
 ------------------------------------------------------------------------
 -- Basic config
-myTerminal      = "alacritty"
+myTerminal      = "kitty"
 myFocusFollowsMouse :: Bool
 myFocusFollowsMouse = False
 myClickJustFocuses :: Bool
@@ -35,6 +35,18 @@ myModMask       = mod4Mask
 myWorkspaces    = ["1","2","3","4","5","6","7","8","9"]
 myNormalBorderColor  = "#2a2a2a"
 myFocusedBorderColor = "#a9a9a9"
+
+------------------------------------------------------------------------
+-- Dual-monitor toggle action (Triggered via keybinding)
+toggleMonitors :: X ()
+toggleMonitors = do
+    spawn ("xrandr | grep -q 'HDMI-A-0 connected' && " ++
+           "xrandr --output HDMI-A-0 --mode 1920x1080 --rate 180 --right-of eDP --auto || " ++
+           "xrandr --output HDMI-A-0 --off --output eDP --auto")
+    spawn "~/.config/polybar/launch.sh"
+    io $ threadDelay (1 * 1000000)
+    windows $ viewOnScreen 1 "3"
+    windows $ viewOnScreen 0 "2"
 
 ------------------------------------------------------------------------
 -- Key bindings
@@ -76,6 +88,8 @@ myKeys conf@(XConfig {XMonad.modMask = modm}) = M.fromList $
     , ((mod1Mask, xK_4), spawn "setxkbmap gb")
     -- GNOME Control Center
     , ((modm, xK_s), spawn "setsid env XDG_CURRENT_DESKTOP=GNOME GDK_BACKEND=x11 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus gnome-control-center")
+    -- Monitor setup/toggle
+    , ((modm .|. shiftMask, xK_m), toggleMonitors)
     ]
     ++
     -- Workspace switching and Screen switching use Xmonad functions, no need for spawn/sigusr1
@@ -86,6 +100,7 @@ myKeys conf@(XConfig {XMonad.modMask = modm}) = M.fromList $
     [((m .|. modm, key), screenWorkspace sc >>= flip whenJust (windows . f))
         | (key, sc) <- zip [xK_w, xK_e, xK_r] [0..]
         , (f, m) <- [(W.view, 0), (W.shift, shiftMask)]]
+
 ------------------------------------------------------------------------
 -- Mouse bindings
 myMouseBindings (XConfig {XMonad.modMask = modm}) = M.fromList $
@@ -95,38 +110,19 @@ myMouseBindings (XConfig {XMonad.modMask = modm}) = M.fromList $
     ]
 
 ------------------------------------------------------------------------
--- Layouts with spacing (Picom handles rounded corners)
--- myLayout = avoidStruts $ smartBorders $ smartSpacing 6 (tiled ||| Mirror tiled ||| Full)
---   where
---     tiled   = Tall nmaster delta ratio
---     nmaster = 1
---     ratio   = 1/2
---     delta   = 3/100
+-- Layouts with spacing
 
+-- NOTE When modifying spacing between windows, temporarily eliminate
+-- "avoidStruts $", save and do the spacing modifications: once those
+-- are saved and applied, re-add the eliminated snippet.
 
--- myLayout = avoidStruts $ smartBorders $ spacingRaw True           -- smart border (outer) spacing
---                                   (Border 4 4 6 4) -- screen border gaps: left top right bottom
---                                   True             -- enable screen edge gaps
---                                   (Border 4 4 6 4) -- window gaps: left top right bottom
---                                   True             -- enable window gaps
---                                   (tiled ||| Full)
---   where
---     tiled   = Tall nmaster delta ratio
---     nmaster = 1
---     ratio   = 1/2
---     delta   = 3/100
-
-myLayout =
-    avoidStruts $
-    smartBorders $
-    spacingRaw True (Border 4 4 6 4) True (Border 4 4 6 4) True $
-    onWorkspace "2" specialLayout (tiled ||| Full)
+myLayout = avoidStruts $ spacingRaw False (Border 6 6 6 6) True (Border 6 6 6 6) True $ tiled ||| Full
   where
-    tiled         = Tall nmaster delta ratio
-    specialLayout = Tall 1 delta 0.7
-    nmaster       = 1
-    ratio         = 1/2
-    delta         = 3/100
+    tiled   = Tall nmaster delta ratio
+    nmaster = 1
+    ratio   = 1/2
+    delta   = 3/100
+--
 ------------------------------------------------------------------------
 -- Window rules
 myManageHook = composeAll
@@ -142,74 +138,28 @@ myEventHook = mempty
 
 ------------------------------------------------------------------------
 -- Startup hook
--- -- Startup hook
--- myStartupHook = do
---     spawn "hsetroot -solid \"#000000\""
---     -- spawn "killall polybar; sleep 1; polybar -r mainbar &"
---     spawn "picom --config ~/.config/picom/picom.conf &"
---     spawn "unclutter -idle 5 &"
---
---     -- Monitor setup
---     spawn ("xrandr | grep -q 'HDMI-A-0 connected' && " ++
---            "xrandr --output HDMI-A-0 --mode 1920x1080 --rate 180 --right-of eDP --auto || " ++
---            "xrandr --output HDMI-A-0 --off --output eDP --auto")
---
---     spawn "~/.config/polybar/launch.sh"
---
---     -- DISABLE SCREEN TIMEOUTS (Wrapped in spawn)
---     spawn "xset s off s noblank -dpms"
---
 myStartupHook :: X ()
 myStartupHook = do
-    spawn "hsetroot -solid \"#000000\""
-    -- spawn "killall polybar; sleep 1; polybar -r mainbar &"
+    spawn "hsetroot -solid \"#2E383C\""
+    -- spawn "hsetroot -solid \"#000000\""
     spawn "picom --config ~/.config/picom/picom.conf &"
     spawn "unclutter -idle 5 &"
-
-    -- Monitor setup
-    spawn ("xrandr | grep -q 'HDMI-A-0 connected' && " ++
-           "xrandr --output HDMI-A-0 --mode 1920x1080 --rate 180 --right-of eDP --auto || " ++
-           "xrandr --output HDMI-A-0 --off --output eDP --auto")
-
     spawn "~/.config/polybar/launch.sh"
 
     -- Disable screen timeouts
     spawn "xset s off s noblank -dpms"
 
-    -- Startup applications
-    spawnOn "2" "sleep 3; alacritty -e bash -ic 'music'"
-    spawnOn "2" "sleep 1; kitty -e bash -ic 'a'"
-    spawnOn "2" "alacritty -e bash -ic 'l'"
-    spawnOn "4" "alacritty -e nvim"
-    spawnOn "1" "alacritty"
 
-    -- Put workspace 4 on the second monitor
     io $ threadDelay (5 * 1000000)
-    windows $ viewOnScreen 1 "4"
+    windows $ viewOnScreen 1 "3"
     windows $ viewOnScreen 0 "2"
--- myStartupHook = do
---     spawn "hsetroot -solid \"#000000\""
---     -- spawn "killall polybar; sleep 1; polybar -r mainbar &"
---     spawn "picom --config ~/.config/picom/picom.conf &"
---     spawn "unclutter -idle 5 &"
---
---     -- Monitor setup
---     spawn ("xrandr | grep -q 'HDMI-A-0 connected' && " ++
---            "xrandr --output HDMI-A-0 --mode 1920x1080 --rate 180 --right-of eDP --auto || " ++
---            "xrandr --output HDMI-A-0 --off --output eDP --auto")
---
---
---     spawn "~/.config/polybar/launch.sh"
---
---     -- Disable screen timeouts
---     spawn "xset s off s noblank -dpms"
---
---     spawnOn "2" "sleep 3; alacritty -e bash -ic 'music'"
---     spawnOn "2" "sleep 1; kitty -e bash -ic 'a'"
---     spawnOn "2" "alacritty -e bash -ic 'l'"
---     spawnOn "3" "sleep 4; alacritty -e nvim"
---     spawnOn "1" "alacritty"
---
+
+    -- Startup applications
+    spawnOn "2" "sleep 3; kitty -e bash -ic 'music'"
+    spawnOn "2" "sleep 1; kitty -e bash -ic 'a'"
+    spawnOn "3" "kitty -e bash -ic 'nvim'"
+    spawnOn "1" "kitty"
+
 
 ------------------------------------------------------------------------
 -- Main
@@ -250,7 +200,7 @@ help = unlines
     , "mod-m            Focus master"
     , "mod-Return       Swap master"
     , "mod-Shift-j/k    Swap windows"
-    , "mod-h / mod-l     Resize master area"
+    , "mod-h / mod-l    Resize master area"
     , "mod-t            Sink window"
     , "mod-comma / mod-period Increase/decrease master windows"
     , "mod-Shift-q      Quit Xmonad"
@@ -259,4 +209,5 @@ help = unlines
     , "mod-Shift-[1..9] Move window to workspace"
     , "mod-{w,e,r}      Switch screen"
     , "mod-Shift-{w,e,r} Move window to screen"
+    , "mod-Shift-m      Toggle/Setup dual monitors"
     ]

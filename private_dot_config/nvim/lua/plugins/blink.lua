@@ -32,7 +32,7 @@ return {
     },
 
     sources = {
-      default = { "lsp", "path", "snippets" },
+      default = { "path", "lsp", "snippets" },
       providers = {
         buffer = { enabled = false },
       },
@@ -40,6 +40,14 @@ return {
 
     completion = {
       ghost_text = { enabled = false },
+      menu = {
+        auto_show = true,
+      },
+      trigger = {
+        show_on_trigger_character = true,
+        show_on_keyword = false,
+        show_on_accept_on_trigger_character = true,
+      },
     },
 
     snippets = {
