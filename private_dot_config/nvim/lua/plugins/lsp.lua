@@ -4,7 +4,8 @@ return {
     opts = {
       diagnostics = {
         virtual_text = {
-          prefix = "●",
+          prefix = "",
+          -- prefix = "●",
           source = false,
           format = function()
             return ""

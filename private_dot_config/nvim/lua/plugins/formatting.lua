@@ -11,5 +11,6 @@ return {
     formatters = {
       prettier = {},
     },
+    format_on_save = false,
   },
 }

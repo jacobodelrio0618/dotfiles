@@ -12,6 +12,8 @@ if ! pgrep -x "mopidy" >/dev/null; then
 fi
 
 # Launch the player interface
+
+mpc volume 50
 ncmpcpp
 
 # Optional: Stop Mopidy automatically when you exit the player

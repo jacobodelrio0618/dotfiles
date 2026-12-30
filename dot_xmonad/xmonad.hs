@@ -140,8 +140,8 @@ myEventHook = mempty
 -- Startup hook
 myStartupHook :: X ()
 myStartupHook = do
-    spawn "hsetroot -solid \"#2E383C\""
-    -- spawn "hsetroot -solid \"#000000\""
+    -- spawn "hsetroot -solid \"#2E383C\""
+    spawn "hsetroot -solid \"#000000\""
     spawn "picom --config ~/.config/picom/picom.conf &"
     spawn "unclutter -idle 5 &"
     spawn "~/.config/polybar/launch.sh"
@@ -155,11 +155,7 @@ myStartupHook = do
     windows $ viewOnScreen 0 "2"
 
     -- Startup applications
-    spawnOn "2" "sleep 3; kitty -e bash -ic 'music'"
-    spawnOn "2" "sleep 1; kitty -e bash -ic 'a'"
-    spawnOn "3" "kitty -e bash -ic 'nvim'"
-    spawnOn "1" "kitty"
-
+    spawnOn "3" "ghostty -e bash -ic 'nvim'"
 
 ------------------------------------------------------------------------
 -- Main

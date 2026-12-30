@@ -1,4 +1,26 @@
-#!/usr/bin/env bash
+##!/usr/bin/env bash
+
+# --------------------------------------------------
+# REQUIRE KITTY 0.33.0
+# --------------------------------------------------
+
+if [[ -z "${KITTY_PID:-}" ]] || [[ ! -e "/proc/$KITTY_PID/exe" ]]; then
+  echo "ERROR: This script must run inside Kitty 0.33.0."
+  exit 1
+fi
+
+RUNNING_KITTY=$(readlink -f "/proc/$KITTY_PID/exe")
+RUNNING_VERSION=$("$RUNNING_KITTY" --version 2>/dev/null | awk '{print $2}')
+
+if [[ "$RUNNING_VERSION" != "0.33.0" ]]; then
+  echo "ERROR: Wrong Kitty version: ${RUNNING_VERSION:-unknown}"
+  echo "Required: Kitty 0.33.0"
+  echo "Please launch the dedicated Kitty 0.33.0 window."
+  exit 1
+fi
+
+# Explicit Kitty 0.45.0 executable
+KITTY="$HOME/kitty-0.33.0/kitty.app/bin/kitty"
 
 # Hide the text cursor and restore it automatically when exiting (Ctrl+C or script kill)
 tput civis 2>/dev/null || printf '\e[?25l'

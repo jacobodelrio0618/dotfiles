@@ -1,7 +1,52 @@
+local function get_leftmost_float_col()
+  local min_col = vim.o.columns
+
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    local config = vim.api.nvim_win_get_config(win)
+
+    if config.relative ~= "" then
+      min_col = math.min(min_col, config.col)
+    end
+  end
+
+  return min_col
+end
+
 return {
   "snacks.nvim",
-
   opts = {
+
+    lazygit = {
+      win = {
+        border = "single",
+      },
+      config = {
+        gui = {
+          border = "hidden",
+        },
+      },
+    },
+
+    styles = {
+      lazygit = {
+        border = "single",
+      },
+      snacks_image = {
+        relative = "editor",
+        anchor = "SW",
+        row = math.max(0, vim.o.lines - vim.o.cmdheight - 0),
+        -- row = 3,
+        col = vim.o.columns - get_leftmost_float_col() - 1,
+        border = "single",
+      },
+      notification = {
+        wo = {
+          winblend = 0, -- Override snacks' default winblend = 5
+          -- winhighlight = "Normal:SnacksNotifierSolid,NormalFloat:SnacksNotifierSolid,FloatBorder:SnacksNotifierSolidBorder",
+        },
+      },
+    },
+
     explorer = {
       enabled = true,
       replace_netrw = false,
@@ -10,14 +55,117 @@ return {
 
     picker = {
       enabled = true,
+      actions = {
+        insert_file_path = function(picker, item)
+          item = item or picker:current()
 
+          if not item or not item.file or item.dir then
+            return
+          end
+
+          -- Recover the original editing window, not the Snacks window.
+          local win = picker.main
+
+          if not vim.api.nvim_win_is_valid(win) then
+            vim.notify("Original editing window not found", vim.log.levels.ERROR)
+            return
+          end
+
+          local buf = vim.api.nvim_win_get_buf(win)
+
+          -- Only allow this action from LaTeX buffers.
+          if vim.bo[buf].filetype ~= "tex" then
+            vim.notify("Insert file path is only available in LaTeX buffers", vim.log.levels.WARN)
+            return
+          end
+
+          local cursor = vim.api.nvim_win_get_cursor(win)
+          local cursor = vim.api.nvim_win_get_cursor(win)
+
+          -- Get the VimTeX main document.
+          local vimtex = vim.b[buf].vimtex
+          local main_file = vimtex and vimtex.tex
+
+          local base
+
+          if main_file and main_file ~= "" then
+            base = vim.fs.dirname(vim.fn.fnamemodify(main_file, ":p"))
+          else
+            local current_file = vim.api.nvim_buf_get_name(buf)
+            base = current_file ~= "" and vim.fs.dirname(current_file) or vim.fn.getcwd()
+          end
+
+          -- Resolve the selected file to an absolute path.
+          local file = vim.fs.normalize(vim.fn.fnamemodify(item.file, ":p"))
+
+          -- Calculate its path relative to main.tex.
+          local path = vim.fs.relpath(base, file)
+
+          if not path then
+            vim.notify("Could not calculate relative path", vim.log.levels.ERROR)
+            return
+          end
+
+          path = "./" .. path
+
+          picker:close()
+
+          vim.schedule(function()
+            if not vim.api.nvim_buf_is_valid(buf) then
+              return
+            end
+
+            local row, col = cursor[1] - 1, cursor[2]
+
+            vim.api.nvim_buf_set_text(buf, row, col, row, col, { path })
+
+            if vim.api.nvim_win_is_valid(win) then
+              vim.api.nvim_set_current_win(win)
+              vim.api.nvim_win_set_cursor(win, {
+                cursor[1],
+                col + #path,
+              })
+            end
+          end)
+        end,
+      },
+      layout = {
+        preset = "default",
+        preview = true,
+      },
       sources = {
         explorer = {
+          win = {
+            list = {
+              keys = {
+                ["<C-y>"] = {
+                  "insert_file_path",
+                  mode = { "n" },
+                  desc = "Insert file path",
+                },
+              },
+            },
+          },
           layout = {
             preset = "default",
             preview = true,
           },
-
+          exclude = {
+            "*.aux",
+            "*.bbl",
+            "*.bcf",
+            "*.blg",
+            "*.fdb_latexmk",
+            "*.fls",
+            "*.log",
+            "*.nav",
+            "*.out",
+            "*.run.xml",
+            "*.snm",
+            "*.synctex.gz",
+            "*.toc",
+            "*.xdv",
+          },
           tree = true,
           watch = true,
           git_status = true,
@@ -25,23 +173,53 @@ return {
           git_untracked = true,
           diagnostics = true,
           follow_file = true,
-          focus = "input",
+          focus = "list",
           auto_close = true,
         },
       },
-    },
-    indent = {
-      enabled = true,
-      blank = true,
+
+      files = {
+        exclude = {
+          "*.aux",
+          "*.bbl",
+          "*.bcf",
+          "*.blg",
+          "*.fdb_latexmk",
+          "*.fls",
+          "*.log",
+          "*.nav",
+          "*.out",
+          "*.run.xml",
+          "*.snm",
+          "*.synctex.gz",
+          "*.toc",
+          "*.xdv",
+        },
+      },
     },
 
-    scope = {
+    indent = {
       enabled = true,
-      treesitter = { enabled = false },
+      indent = {
+        enabled = true, -- Hide inactive indent lines across the buffer
+        char = "▏",
+      },
+      scope = {
+        enabled = true, -- Show only the indent line for the current scope
+        only_current = true,
+        char = "▏",
+        treesitter = {
+          enabled = false,
+        },
+      },
+      blank = {
+        enabled = true, -- Keep scope line visible across blank lines
+      },
     },
 
     notifier = {
-      enabled = false,
+      enabled = true,
+      margin = { top = 1, right = 1, bottom = 0 }, -- Starts at row 3 (0-indexed: 0=row 1, 1=row 2, 2=row 3)
     },
 
     image = {
@@ -51,39 +229,166 @@ return {
         float = true,
         max_width = nil,
       },
-
       math = {
         enabled = true,
+        latex = {
+          font_size = "footnotesize",
+          packages = { "amsmath", "amssymb", "amsfonts", "amscd", "mathtools" },
+        },
+      },
+    },
+    dashboard = {
+      enabled = true,
+      -- Responsive dashboard width
+      width = math.max(30, math.min(64, vim.o.columns - 8)),
+      -- Let Snacks centre the dashboard horizontally and vertically
+      row = 999,
+      col = nil,
+      preset = {
+        header = "",
+        keys = {
+          {
+            icon = " ",
+            key = "f",
+            desc = "Find File",
+            action = function()
+              LazyVim.pick()()
+            end,
+          },
+          {
+            icon = " ",
+            key = "n",
+            desc = "New File",
+            action = "ene | startinsert",
+          },
+          {
+            icon = " ",
+            key = "r",
+            desc = "Recent Files",
+            action = function()
+              LazyVim.pick("oldfiles")()
+            end,
+          },
+          {
+            icon = " ",
+            key = "g",
+            desc = "Find Text",
+            action = function()
+              LazyVim.pick("live_grep")()
+            end,
+          },
+          {
+            icon = " ",
+            key = "s",
+            desc = "Restore Session",
+            action = function()
+              require("persistence").load()
+            end,
+          },
+          {
+            icon = " ",
+            key = "p",
+            desc = "Projects",
+            action = function()
+              Snacks.picker.projects()
+            end,
+          },
+        },
+      },
 
-        typst = {
-          tpl = [[
-        #set page(width: auto, height: auto, margin: (x: 2pt, y: 2pt))
-        #show math.equation.where(block: false): set text(top-edge: "bounds", bottom-edge: "bounds")
-        #set text(size: 12pt, fill: rgb("${color}"))
-        ${header}
-        ${content}]],
+      sections = {
+        {
+          text = "",
+          render = function(dashboard, pos)
+            vim.schedule(function()
+              local buf = dashboard.buf
+
+              if not vim.api.nvim_buf_is_valid(buf) then
+                return
+              end
+
+              local win = vim.fn.bufwinid(buf)
+
+              if win == -1 then
+                return
+              end
+
+              local image = vim.fn.stdpath("config") .. "/assets/dashimage.png"
+
+              if vim.fn.filereadable(image) == 0 then
+                return
+              end
+
+              local win_width = vim.api.nvim_win_get_width(win)
+              local win_height = vim.api.nvim_win_get_height(win)
+
+              Snacks.image.buf.attach(buf, {
+                src = image,
+
+                pos = {
+                  pos[1],
+                  pos[2],
+                },
+
+                max_width = math.max(1, math.min(win_width - 4, 64)),
+                max_height = math.max(1, win_height - 12),
+
+                auto_resize = true,
+              })
+            end)
+          end,
         },
 
-        latex = {
-          font_size = "normalsize",
-          packages = { "amsmath", "amssymb", "amsfonts", "amscd", "mathtools" },
+        { padding = 1 },
+        -- Default shortcuts, with additional indentation
+        {
+          section = "keys",
+          gap = 1,
+          padding = 1,
 
-          tpl = [[
-        \documentclass[preview,border=0pt,varwidth,12pt]{standalone}
-        \usepackage{${packages}}
-        \begin{document}
-        ${header}
-        { \${font_size} \selectfont
-          \color[HTML]{${color}}
-        ${content}}
-        \end{document}]],
+          filter = function(item)
+            return item.desc ~= "Config" and item.desc ~= "Lazy Extras"
+          end,
+        },
+
+        -- Startup information
+        {
+          section = "startup",
         },
       },
     },
   },
 
+  --- Bug fix wrapper: floating preview flickers on visual modes.
+
   config = function(_, opts)
     require("snacks").setup(opts)
+
+    -- Hide bufferline/tabline while the Snacks dashboard is open
+    local prev_showtabline = nil
+    local dashboard_group = vim.api.nvim_create_augroup("SnacksDashboardTabline", { clear = true })
+
+    vim.api.nvim_create_autocmd("User", {
+      group = dashboard_group,
+      pattern = "SnacksDashboardOpened",
+      callback = function()
+        if prev_showtabline == nil then
+          prev_showtabline = vim.o.showtabline
+        end
+        vim.opt.showtabline = 0
+      end,
+    })
+
+    vim.api.nvim_create_autocmd("User", {
+      group = dashboard_group,
+      pattern = "SnacksDashboardClosed",
+      callback = function()
+        if prev_showtabline ~= nil then
+          vim.opt.showtabline = prev_showtabline
+          prev_showtabline = nil
+        end
+      end,
+    })
 
     -- VimTeX TOC customization
     local M = {}
@@ -218,5 +523,38 @@ return {
     end
 
     require("snacks").vimtex_toc = M.vimtex_toc
+  end,
+
+  config = function(_, opts)
+    require("snacks").setup(opts)
+
+    local ok, doc = pcall(require, "snacks.image.doc")
+    if ok and type(doc.hover) == "function" then
+      local orig_hover = doc.hover
+      local allow_visual_once = false
+
+      local function is_visual_or_select()
+        local m = vim.fn.mode()
+        return m == "v" or m == "V" or m == "\22" or m == "s" or m == "S" or m == "\19"
+      end
+
+      doc.hover = function(...)
+        if is_visual_or_select() and not allow_visual_once then
+          -- Keep any existing hover open and skip CursorMoved churn while selecting.
+          return
+        end
+        allow_visual_once = false
+        return orig_hover(...)
+      end
+
+      vim.keymap.set({ "n", "v" }, "<leader>ik", function()
+        if is_visual_or_select() then
+          allow_visual_once = true
+        end
+        if Snacks and Snacks.image and Snacks.image.hover then
+          Snacks.image.hover()
+        end
+      end, { desc = "Snacks image hover" })
+    end
   end,
 }

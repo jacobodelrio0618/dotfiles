@@ -52,9 +52,9 @@ return {
 
     -- Unvisited: placeholder exists but has not been entered yet.
     vim.api.nvim_set_hl(0, "LuasnipInsertNodeUnvisited", {
-      fg = vim.api.nvim_get_hl(0, { name = "Todo", link = false }).fg,
-      bg = vim.api.nvim_get_hl(0, { name = "Todo", link = false }).bg,
-      bold = true,
+      fg = vim.api.nvim_get_hl(0, { name = "Comment", link = false }).fg,
+      bg = vim.api.nvim_get_hl(0, { name = "Comment", link = false }).bg,
+      bold = false,
     })
 
     -- Active: currently editing this placeholder.

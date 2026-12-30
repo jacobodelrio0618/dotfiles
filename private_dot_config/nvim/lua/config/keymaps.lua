@@ -2,17 +2,6 @@
 -- Default keymaps that are always set: https://github.com/LazyVim/LazyVim/blob/main/lua/lazyvim/config/keymaps.lua
 -- Add any additional keymaps here
 
--- =========================
--- Terminal Font
--- =========================
-
-vim.keymap.set("n", "<F2>", function()
-  is_font_big = not is_font_big
-  local size = is_font_big and 12.5 or 9.5
-  scale_alacritty(size)
-  print("Font set to: " .. size)
-end)
-
 -- NAVIGTION AND SNIPPETS
 
 local ls = require("luasnip")
@@ -160,78 +149,109 @@ end)
 -- Quick Spell-Check Corrections
 -- =========================
 
+-- local spell_state = {
+--   typo_pos = nil, -- { row, col } (0-indexed)
+--   orig_len = 0, -- Length of the current word segment being swapped
+--   suggestions = nil, -- Table of matching spelling replacements
+--   current_idx = 1, -- Track where we are in the list
+-- }
+--
+-- local function navigate_spell_suggestions(step)
+--   -- 1. Save where we're actively typing (1-indexed for row/col)
+--   local insert_pos = vim.api.nvim_win_get_cursor(0)
+--
+--   -- 2. First invocation: locate previous spelling error
+--   if spell_state.typo_pos == nil then
+--     -- Explicitly jump back to normal mode briefly to run the movement command
+--     vim.cmd("normal! [s")
+--
+--     local row = vim.fn.line(".") - 1
+--     local col = vim.fn.col(".") - 1
+--     local bad_word = vim.fn.expand("<cword>")
+--
+--     spell_state.typo_pos = { row, col }
+--     spell_state.orig_len = #bad_word
+--     spell_state.suggestions = vim.fn.spellsuggest(bad_word, 15) -- Fetch up to 15 items for better scrolling
+--     spell_state.current_idx = 1
+--   else
+--     -- Update the index based on directional step (1 for next, -1 for previous)
+--     local num_suggestions = #spell_state.suggestions
+--     if num_suggestions == 0 then
+--       print("No suggestions available")
+--       return
+--     end
+--
+--     -- Calculate next index with clean 1-based wrapping logic
+--     local next_idx = spell_state.current_idx + step
+--     if next_idx > num_suggestions then
+--       next_idx = 1
+--     elseif next_idx < 1 then
+--       next_idx = num_suggestions
+--     end
+--     spell_state.current_idx = next_idx
+--   end
+--
+--   local replacement = spell_state.suggestions[spell_state.current_idx]
+--   if not replacement then
+--     print("No suggestion found")
+--     return
+--   end
+--
+--   -- Notify user of current item and list total
+--   print(string.format("Spell: [%d/%d] → %s", spell_state.current_idx, #spell_state.suggestions, replacement))
+--
+--   -- 3. Replace the text cleanly via API using our tracked coordinates
+--   local start_row, start_col = spell_state.typo_pos[1], spell_state.typo_pos[2]
+--   local old_line = vim.api.nvim_buf_get_lines(0, start_row, start_row + 1, false)[1] or ""
+--   local old_total_len = #old_line
+--
+--   vim.api.nvim_buf_set_text(0, start_row, start_col, start_row, start_col + spell_state.orig_len, { replacement })
+--
+--   -- Update our tracking length to match the current replacement length
+--   spell_state.orig_len = #replacement
+--
+--   -- 4. Calculate cursor shift for where you were typing
+--   local new_line = vim.api.nvim_buf_get_lines(0, start_row, start_row + 1, false)[1] or ""
+--   local delta = #new_line - old_total_len
+--
+--   local ins_row, ins_col = insert_pos[1], insert_pos[2]
+--   if ins_row == start_row + 1 and ins_col >= start_col then
+--     ins_col = math.max(0, ins_col + delta)
+--   end
+--
+--   vim.api.nvim_win_set_cursor(0, { ins_row, ins_col })
+-- end
+--
+-- local function reset_spell_state()
+--   spell_state.typo_pos = nil
+--   spell_state.orig_len = 0
+--   spell_state.suggestions = nil
+--   spell_state.current_idx = 1
+-- end
+--
+-- -- Keymaps
+-- -- <C-l> initiates/resets and applies suggestion #1
+-- vim.keymap.set("i", "<C-l>", function()
+--   reset_spell_state()
+--   navigate_spell_suggestions(0)
+-- end, { desc = "Previous typo → suggest first option" })
+--
+-- -- <C-g> cycles forward (next suggestion)
+-- vim.keymap.set("i", "<C-g>", function()
+--   navigate_spell_suggestions(1)
+-- end, { desc = "Next spelling suggestion" })
+--
+-- -- <C-h> cycles backward (previous suggestion)
+-- vim.keymap.set("i", "<C-h>", function()
+--   navigate_spell_suggestions(-1)
+-- end, { desc = "Previous spelling suggestion" })
+
 local spell_state = {
-  typo_pos = nil, -- { row, col } (0-indexed)
-  orig_len = 0, -- Length of the current word segment being swapped
-  suggestions = nil, -- Table of matching spelling replacements
-  current_idx = 1, -- Track where we are in the list
+  typo_pos = nil,
+  orig_len = 0,
+  suggestions = nil,
+  current_idx = 1,
 }
-
-local function navigate_spell_suggestions(step)
-  -- 1. Save where we're actively typing (1-indexed for row/col)
-  local insert_pos = vim.api.nvim_win_get_cursor(0)
-
-  -- 2. First invocation: locate previous spelling error
-  if spell_state.typo_pos == nil then
-    -- Explicitly jump back to normal mode briefly to run the movement command
-    vim.cmd("normal! [s")
-
-    local row = vim.fn.line(".") - 1
-    local col = vim.fn.col(".") - 1
-    local bad_word = vim.fn.expand("<cword>")
-
-    spell_state.typo_pos = { row, col }
-    spell_state.orig_len = #bad_word
-    spell_state.suggestions = vim.fn.spellsuggest(bad_word, 15) -- Fetch up to 15 items for better scrolling
-    spell_state.current_idx = 1
-  else
-    -- Update the index based on directional step (1 for next, -1 for previous)
-    local num_suggestions = #spell_state.suggestions
-    if num_suggestions == 0 then
-      print("No suggestions available")
-      return
-    end
-
-    -- Calculate next index with clean 1-based wrapping logic
-    local next_idx = spell_state.current_idx + step
-    if next_idx > num_suggestions then
-      next_idx = 1
-    elseif next_idx < 1 then
-      next_idx = num_suggestions
-    end
-    spell_state.current_idx = next_idx
-  end
-
-  local replacement = spell_state.suggestions[spell_state.current_idx]
-  if not replacement then
-    print("No suggestion found")
-    return
-  end
-
-  -- Notify user of current item and list total
-  print(string.format("Spell: [%d/%d] → %s", spell_state.current_idx, #spell_state.suggestions, replacement))
-
-  -- 3. Replace the text cleanly via API using our tracked coordinates
-  local start_row, start_col = spell_state.typo_pos[1], spell_state.typo_pos[2]
-  local old_line = vim.api.nvim_buf_get_lines(0, start_row, start_row + 1, false)[1] or ""
-  local old_total_len = #old_line
-
-  vim.api.nvim_buf_set_text(0, start_row, start_col, start_row, start_col + spell_state.orig_len, { replacement })
-
-  -- Update our tracking length to match the current replacement length
-  spell_state.orig_len = #replacement
-
-  -- 4. Calculate cursor shift for where you were typing
-  local new_line = vim.api.nvim_buf_get_lines(0, start_row, start_row + 1, false)[1] or ""
-  local delta = #new_line - old_total_len
-
-  local ins_row, ins_col = insert_pos[1], insert_pos[2]
-  if ins_row == start_row + 1 and ins_col >= start_col then
-    ins_col = math.max(0, ins_col + delta)
-  end
-
-  vim.api.nvim_win_set_cursor(0, { ins_row, ins_col })
-end
 
 local function reset_spell_state()
   spell_state.typo_pos = nil
@@ -240,183 +260,336 @@ local function reset_spell_state()
   spell_state.current_idx = 1
 end
 
--- Keymaps
--- <C-l> initiates/resets and applies suggestion #1
+local function navigate_spell_suggestions()
+  -- Save current insert cursor position
+  local insert_pos = vim.api.nvim_win_get_cursor(0)
+
+  -- Locate previous spelling error
+  vim.cmd("normal! [s")
+
+  local row = vim.fn.line(".") - 1
+  local col = vim.fn.col(".") - 1
+
+  -- Get current line
+  local line = vim.api.nvim_get_current_line()
+
+  -- Get the actual misspelled word from the cursor onwards
+  local remaining = line:sub(col + 1)
+  local result = vim.fn.spellbadword(remaining)
+  local bad_word = result[1]
+
+  if bad_word == "" then
+    print("No spelling error found")
+    return
+  end
+
+  -- Find the exact byte position of the misspelled word
+  local word_start = line:find(bad_word, col + 1, true)
+
+  if not word_start then
+    print("Could not locate misspelled word")
+    return
+  end
+
+  local start_col = word_start - 1
+  local orig_len = #bad_word
+
+  -- Get spelling suggestions
+  local suggestions = vim.fn.spellsuggest(bad_word, 15)
+
+  if #suggestions == 0 then
+    print("No suggestions available")
+    return
+  end
+
+  local replacement = suggestions[1]
+
+  -- Notify user
+  -- print(string.format(
+  --     "Spell: %s",
+  --     #suggestions,
+  --     replacement
+  -- ))
+
+  -- Calculate original line length
+  local old_line = line
+  local old_total_len = #old_line
+
+  -- Replace ONLY the actual misspelled word
+  vim.api.nvim_buf_set_text(0, row, start_col, row, start_col + orig_len, { replacement })
+
+  -- Calculate cursor displacement
+  local new_line = vim.api.nvim_get_current_line()
+  local delta = #new_line - old_total_len
+
+  local ins_row, ins_col = unpack(insert_pos)
+
+  -- Restore original insert cursor position
+  if ins_row == row + 1 and ins_col >= start_col then
+    ins_col = math.max(0, ins_col + delta)
+  end
+
+  -- Ensure cursor remains within the line
+  ins_col = math.min(ins_col, #new_line)
+
+  vim.api.nvim_win_set_cursor(0, { ins_row, ins_col })
+end
+
+-- Ctrl-L: Apply first spelling suggestion
 vim.keymap.set("i", "<C-l>", function()
-  reset_spell_state()
-  navigate_spell_suggestions(0)
-end, { desc = "Previous typo → suggest first option" })
+  navigate_spell_suggestions()
+end, {
+  desc = "Previous typo → apply first spelling suggestion",
+})
 
--- <C-g> cycles forward (next suggestion)
-vim.keymap.set("i", "<C-g>", function()
-  navigate_spell_suggestions(1)
-end, { desc = "Next spelling suggestion" })
+--- SPELL ---
 
--- <C-h> cycles backward (previous suggestion)
-vim.keymap.set("i", "<C-h>", function()
-  navigate_spell_suggestions(-1)
-end, { desc = "Previous spelling suggestion" })
+local prose_group = vim.api.nvim_create_augroup("ProseSpellKeymaps", { clear = true })
 
--- FORMATTING
+_G.ProseSpell = _G.ProseSpell or {}
 
--- LaTeX formatting/compilation toggle
+local function spell_target(buf, direction)
+  local view = vim.fn.winsaveview()
+  local prev_wrapscan = vim.o.wrapscan
+  vim.o.wrapscan = false
+
+  local cmd = direction == "prev" and "normal! [s" or "normal! ]s"
+  local ok = pcall(function()
+    vim.cmd("silent! " .. cmd)
+  end)
+
+  local pos = vim.api.nvim_win_get_cursor(0)
+  vim.o.wrapscan = prev_wrapscan
+  vim.fn.winrestview(view)
+
+  if not ok or (pos[1] == view.lnum and pos[2] == view.col) then
+    return nil
+  end
+  return { pos[1] - 1, pos[2] } -- 0-indexed (line, col)
+end
+
+local function diag_target(buf, direction)
+  local cur = vim.api.nvim_win_get_cursor(0)
+  local cur_line, cur_col = cur[1] - 1, cur[2]
+  local diags = vim.diagnostic.get(buf, {
+    severity = {
+      vim.diagnostic.severity.ERROR,
+      vim.diagnostic.severity.WARN,
+      vim.diagnostic.severity.INFO,
+      vim.diagnostic.severity.HINT,
+    },
+  })
+
+  local best = nil
+  for _, d in ipairs(diags) do
+    local dl, dc = d.lnum, d.col
+    if direction == "next" then
+      if dl > cur_line or (dl == cur_line and dc > cur_col) then
+        if not best or dl < best[1] or (dl == best[1] and dc < best[2]) then
+          best = { dl, dc }
+        end
+      end
+    else
+      if dl < cur_line or (dl == cur_line and dc < cur_col) then
+        if not best or dl > best[1] or (dl == best[1] and dc > best[2]) then
+          best = { dl, dc }
+        end
+      end
+    end
+  end
+  return best
+end
+
+local function compare_pos(a, b)
+  if a[1] ~= b[1] then
+    return a[1] < b[1]
+  end
+  return a[2] < b[2]
+end
+
+function _G.ProseSpell.jump_and_actions(direction)
+  local buf = vim.api.nvim_get_current_buf()
+  local sp = spell_target(buf, direction)
+  local dg = diag_target(buf, direction)
+
+  local chosen = nil
+  if sp and dg then
+    if direction == "next" then
+      chosen = compare_pos(sp, dg) and sp or dg
+    else
+      chosen = compare_pos(dg, sp) and dg or sp
+    end
+  else
+    chosen = sp or dg
+  end
+
+  if not chosen then
+    return
+  end
+
+  vim.api.nvim_win_set_cursor(0, { chosen[1] + 1, chosen[2] })
+  vim.lsp.buf.code_action()
+end
+
+vim.api.nvim_create_autocmd("FileType", {
+  group = prose_group,
+  pattern = { "tex", "bib", "markdown", "text", "gitcommit" },
+  callback = function(ev)
+    local buf = ev.buf
+    vim.opt_local.spell = true
+    vim.opt_local.spelllang = { "it", "en" }
+
+    vim.keymap.set("n", "<C-g>", function()
+      _G.ProseSpell.jump_and_actions("prev")
+    end, { buffer = buf, desc = "Prev spell/hint + code actions" })
+
+    vim.keymap.set("n", "<C-h>", function()
+      _G.ProseSpell.jump_and_actions("next")
+    end, { buffer = buf, desc = "Next spell/hint + code actions" })
+
+    vim.keymap.set("n", "<leader>z+", function()
+      vim.lsp.buf.code_action({
+        filter = function(action)
+          local title = (action.title or ""):lower()
+          return title:find("dictionary", 1, true) ~= nil or title:find("add", 1, true) == 1
+        end,
+        apply = false,
+      })
+    end, { buffer = buf, desc = "Add word to LTeX dictionary" })
+
+    vim.keymap.set("n", "<leader>z-", function()
+      local ltex_dict = vim.fn.stdpath("config") .. "/ltex/dictionary.it.txt"
+      local spell_dict = vim.fn.stdpath("config") .. "/spell/it.utf-8.add"
+      local target = vim.fn.filereadable(ltex_dict) == 1 and ltex_dict or spell_dict
+      vim.fn.mkdir(vim.fn.fnamemodify(target, ":h"), "p")
+      vim.cmd("botright split " .. vim.fn.fnameescape(target))
+    end, { buffer = buf, desc = "Split edit dictionary" })
+  end,
+})
+
+--- FORMATTING ---
+
+-- Per-buffer state helpers for <F1> (autoformat on <C-s>) and <F2> (compile on <C-s>)
+local function get_save_format(bufnr)
+  bufnr = bufnr or vim.api.nvim_get_current_buf()
+  if vim.b[bufnr].save_format == nil then
+    vim.b[bufnr].save_format = false
+  end
+  return vim.b[bufnr].save_format
+end
+
+local function get_save_compile(bufnr)
+  bufnr = bufnr or vim.api.nvim_get_current_buf()
+  if vim.b[bufnr].save_compile == nil then
+    vim.b[bufnr].save_compile = false
+  end
+  return vim.b[bufnr].save_compile
+end
+
+local function refresh_lualine_safe()
+  local ok, lualine = pcall(require, "lualine")
+  if ok then
+    lualine.refresh({ force = true })
+  end
+end
+
+local function toggle_save_format()
+  local bufnr = vim.api.nvim_get_current_buf()
+  local next_state = not get_save_format(bufnr)
+  vim.b[bufnr].save_format = next_state
+  refresh_lualine_safe()
+  vim.cmd("redrawstatus!")
+end
+
+local function toggle_save_compile()
+  local bufnr = vim.api.nvim_get_current_buf()
+  local next_state = not get_save_compile(bufnr)
+  vim.b[bufnr].save_compile = next_state
+  refresh_lualine_safe()
+end
+
+-- Helper used by Lualine to show <F2> compile state
+_G.TexCompileIndicator = function()
+  local ft = vim.bo.filetype
+  local is_tex = ft == "tex" or ft == "plaintex" or ft == "latex" or ft == "sty"
+  if is_tex and get_save_compile(0) then
+    return "TEX:CMP"
+  end
+  return ""
+end
+
+-- <F1>: Toggle autoformat when pressing <C-s>
+vim.keymap.set({ "n", "i" }, "<F1>", toggle_save_format, {
+  desc = "Toggle autoformat on Ctrl-S",
+})
+
+-- <F2>: Toggle LaTeX compile on <C-s> in LaTeX buffers
 vim.api.nvim_create_autocmd("FileType", {
   pattern = { "tex", "plaintex", "latex", "sty" },
   callback = function(args)
-    -- Each LaTeX-related buffer starts with compile mode OFF
-    vim.b[args.buf].format_compile = false
+    vim.b[args.buf].save_compile = false
 
-    -- Toggle Format + Compile
-    local function toggle_format_compile()
-      vim.b.format_compile = not vim.b.format_compile
-
-      vim.notify(vim.b.format_compile and "Format + Compile: ON" or "Format + Compile: OFF")
-    end
-
-    vim.keymap.set("n", "\\lf", toggle_format_compile, {
+    vim.keymap.set({ "n", "i" }, "<F2>", toggle_save_compile, {
       buffer = args.buf,
-      desc = "Toggle Format + Compile",
-    })
-
-    vim.keymap.set({ "n", "i" }, "<F1>", toggle_format_compile, {
-      buffer = args.buf,
-      desc = "Toggle Format + Compile",
-    })
-
-    -- Custom Format + Save
-    vim.keymap.set({ "i", "x", "n", "s" }, "<C-s>", function()
-      local lualine = require("lualine")
-
-      -- Hide Lualine
-      lualine.hide({
-        place = { "statusline" },
-        unhide = false,
-      })
-
-      -- Native statusline
-      vim.o.statusline = " Writing"
-      vim.cmd("redrawstatus!")
-
-      vim.schedule(function()
-        -- Format
-        LazyVim.format({ force = true })
-
-        -- Save
-        vim.cmd("silent write")
-
-        -- Single-shot compile when enabled
-        if vim.b.format_compile then
-          vim.cmd("VimtexCompileSS")
-        end
-
-        -- Keep native statusline visible
-        vim.defer_fn(function()
-          lualine.hide({
-            place = { "statusline" },
-            unhide = true,
-          })
-
-          lualine.refresh({
-            force = true,
-          })
-
-          vim.cmd("redrawstatus!")
-        end, 10)
-      end)
-    end, {
-      buffer = args.buf,
-      desc = "Format and Save",
+      desc = "Toggle LaTeX compile on Ctrl-S",
     })
   end,
 })
 
--- Generic Format + Save
+-- <C-s>: Save (= :w), optionally format (<F1>) and/or compile (<F2>)
 vim.keymap.set({ "i", "x", "n", "s" }, "<C-s>", function()
-  local lualine = require("lualine")
+  local bufnr = vim.api.nvim_get_current_buf()
+  local do_format = get_save_format(bufnr)
+  local ft = vim.bo[bufnr].filetype
+  local is_tex = ft == "tex" or ft == "plaintex" or ft == "latex" or ft == "sty"
+  local do_compile = is_tex and get_save_compile(bufnr)
 
-  lualine.hide({
-    place = { "statusline" },
-    unhide = false,
-  })
+  local label = " Writing"
+  if do_format and do_compile then
+    label = " Formatting and writing"
+  elseif do_format then
+    label = " Formatting and writing"
+  elseif do_compile then
+    label = " Compiling and writing"
+  end
 
-  vim.o.statusline = " Writing"
+  local ok_lualine, lualine = pcall(require, "lualine")
+  if ok_lualine then
+    lualine.hide({
+      place = { "statusline" },
+      unhide = false,
+    })
+  end
+
+  vim.o.statusline = label
   vim.cmd("redrawstatus!")
 
   vim.schedule(function()
-    LazyVim.format({ force = true })
+    if do_format then
+      LazyVim.format({ force = true })
+    end
+
     vim.cmd("silent write")
 
+    if do_compile then
+      vim.cmd("VimtexCompileSS")
+    end
+
     vim.defer_fn(function()
-      lualine.hide({
-        place = { "statusline" },
-        unhide = true,
-      })
-
-      lualine.refresh({
-        force = true,
-      })
-
+      if ok_lualine then
+        lualine.hide({
+          place = { "statusline" },
+          unhide = true,
+        })
+        lualine.refresh({
+          force = true,
+        })
+      end
       vim.cmd("redrawstatus!")
-    end, 5)
+    end, 10)
   end)
 end, {
-  desc = "Format and Save",
-})
-
--- LaTeX-specific behavior
-vim.api.nvim_create_autocmd("FileType", {
-  pattern = { "tex", "plaintex", "latex", "sty" },
-  callback = function(args)
-    vim.b[args.buf].format_compile = false
-
-    -- Toggle single-shot compilation
-    vim.keymap.set("n", "<leader>lf", function()
-      vim.b.format_compile = not vim.b.format_compile
-
-      vim.notify(vim.b.format_compile and "Format + Compile: ON" or "Format + Compile: OFF")
-    end, {
-      buffer = args.buf,
-      desc = "Toggle Format + Compile",
-    })
-
-    -- Override <C-s> for LaTeX
-    vim.keymap.set({ "i", "x", "n", "s" }, "<C-s>", function()
-      local lualine = require("lualine")
-
-      lualine.hide({
-        place = { "statusline" },
-        unhide = false,
-      })
-
-      vim.o.statusline = " Formatting and writing"
-      vim.cmd("redrawstatus!")
-
-      vim.schedule(function()
-        LazyVim.format({ force = true })
-        vim.cmd("silent write")
-
-        if vim.b.format_compile then
-          vim.cmd("VimtexCompileSS")
-        end
-
-        vim.defer_fn(function()
-          lualine.hide({
-            place = { "statusline" },
-            unhide = true,
-          })
-
-          lualine.refresh({
-            force = true,
-          })
-
-          vim.cmd("redrawstatus!")
-        end, 5)
-      end)
-    end, {
-      buffer = args.buf,
-      desc = "Format and Save",
-    })
-  end,
+  desc = "Save (with optional F1 format and F2 compile)",
 })
 
 --- Override LazyVim's formatting to behave coherently with the writing custom command
@@ -455,50 +628,99 @@ end, {
 --- PAPIS
 
 --- PAPIS ADD
+
 vim.keymap.set("n", "<leader>pa", function()
-  local title = vim.fn.input("Title: ")
+  vim.ui.input({ prompt = "Title: " }, function(title)
+    if not title or title == "" then
+      return
+    end
 
-  if title == "" then
-    return
-  end
+    local output = vim.fn.system({
+      "papis",
+      "-l",
+      "Bibliography",
+      "add",
+      "--set",
+      "title",
+      title,
+      "--git",
+    })
 
-  local output = vim.fn.system({
-    "papis",
-    "-l",
-    "Bibliography",
-    "add",
-    "--set",
-    "title",
-    title,
-    "--git",
-  })
+    if vim.v.shell_error ~= 0 then
+      vim.notify("Papis failed:\n" .. output, vim.log.levels.ERROR)
+      return
+    end
 
-  if vim.v.shell_error ~= 0 then
-    vim.notify("Papis failed:\n" .. output, vim.log.levels.ERROR)
-    return
-  end
+    -- Papis reports the newly created document directory here:
+    -- Document folder is '/path/to/document'
+    local folder = output:match("Document folder is '([^']+)'")
 
-  -- Papis reports the newly created document directory here:
-  -- Document folder is '/path/to/document'
-  local folder = output:match("Document folder is '([^']+)'")
+    if not folder then
+      vim.notify(
+        "Papis created the entry, but its document folder could not be found.\n" .. output,
+        vim.log.levels.ERROR
+      )
+      return
+    end
 
-  if not folder then
-    vim.notify("Papis created the entry, but its document folder could not be found.\n" .. output, vim.log.levels.ERROR)
-    return
-  end
+    local info_file = folder .. "/info.yaml"
 
-  local info_file = folder .. "/info.yaml"
+    if vim.fn.filereadable(info_file) == 0 then
+      vim.notify("Papis created the entry, but info.yaml was not found:\n" .. info_file, vim.log.levels.ERROR)
+      return
+    end
 
-  if vim.fn.filereadable(info_file) == 0 then
-    vim.notify("Papis created the entry, but info.yaml was not found:\n" .. info_file, vim.log.levels.ERROR)
-    return
-  end
+    -- Open info.yaml in the current Neovim instance.
+    vim.cmd("edit " .. vim.fn.fnameescape(info_file))
 
-  -- Open info.yaml in the current Neovim instance.
-  vim.cmd("edit " .. vim.fn.fnameescape(info_file))
-
-  vim.notify("Papis entry created.", vim.log.levels.INFO)
+    vim.notify("Papis entry created.", vim.log.levels.INFO)
+  end)
 end, { desc = "Papis: add entry" })
+
+-- vim.keymap.set("n", "<leader>pa", function()
+--   local title = vim.fn.input("Title: ")
+--
+--   if title == "" then
+--     return
+--   end
+--
+--   local output = vim.fn.system({
+--     "papis",
+--     "-l",
+--     "Bibliography",
+--     "add",
+--     "--set",
+--     "title",
+--     title,
+--     "--git",
+--   })
+--
+--   if vim.v.shell_error ~= 0 then
+--     vim.notify("Papis failed:\n" .. output, vim.log.levels.ERROR)
+--     return
+--   end
+--
+--   -- Papis reports the newly created document directory here:
+--   -- Document folder is '/path/to/document'
+--   local folder = output:match("Document folder is '([^']+)'")
+--
+--   if not folder then
+--     vim.notify("Papis created the entry, but its document folder could not be found.\n" .. output, vim.log.levels.ERROR)
+--     return
+--   end
+--
+--   local info_file = folder .. "/info.yaml"
+--
+--   if vim.fn.filereadable(info_file) == 0 then
+--     vim.notify("Papis created the entry, but info.yaml was not found:\n" .. info_file, vim.log.levels.ERROR)
+--     return
+--   end
+--
+--   -- Open info.yaml in the current Neovim instance.
+--   vim.cmd("edit " .. vim.fn.fnameescape(info_file))
+--
+--   vim.notify("Papis entry created.", vim.log.levels.INFO)
+-- end, { desc = "Papis: add entry" })
 
 --- PAPIS REF
 vim.keymap.set("n", "<leader>pr", function()
@@ -607,19 +829,15 @@ vim.keymap.set("n", "<leader>pE", function()
   local current_dir = vim.fn.expand("%:p:h")
   local project_dir = current_dir
 
-  -- Walk upward looking for main.tex.
   while project_dir ~= "/" do
     if vim.fn.filereadable(project_dir .. "/main.tex") == 1 then
       break
     end
-
     local parent = vim.fn.fnamemodify(project_dir, ":h")
-
     if parent == project_dir then
       project_dir = nil
       break
     end
-
     project_dir = parent
   end
 
@@ -629,30 +847,66 @@ vim.keymap.set("n", "<leader>pE", function()
   end
 
   local project_tag = vim.fn.input("Papis tag: ")
-
   if project_tag == "" then
     return
   end
 
   local bib_file = project_dir .. "/bibliography.bib"
+  local py_script = [[
+import os, sys, yaml
 
-  -- Remove the old generated bibliography.
-  if vim.fn.filereadable(bib_file) == 1 then
-    vim.fn.delete(bib_file)
-  end
+tag, out_path = sys.argv[1], sys.argv[2]
+info_paths = [line.strip() for line in sys.stdin if line.strip()]
 
-  vim.notify("Refreshing Papis cache…")
+entries = []
+for path in info_paths:
+    if not os.path.isfile(path):
+        continue
+    with open(path, "r", encoding="utf-8") as f:
+        doc = yaml.safe_load(f) or {}
+    tags = doc.get("tags") or []
+    if isinstance(tags, str):
+        tags = [t.strip() for t in tags.split(",")]
+    if tag not in [str(t) for t in tags]:
+        continue
+    ref = doc.get("ref") or doc.get("papis_id") or "entry"
+    etype = doc.get("type") or "misc"
+    fields = []
+    for k, v in doc.items():
+        if k in ("ref", "type", "tags", "files", "notes", "papis_id", "_papis_local_folder") or v is None:
+            continue
+        if isinstance(v, (list, dict)):
+            continue
+        fields.append(f"  {k} = {{{v}}}")
+    entries.append(f"@{etype}{{{ref},\n" + ",\n".join(fields) + "\n}}")
 
-  vim.fn.jobstart({
-    "papis",
-    "-l",
-    "Bibliography",
-    "cache",
-    "reset",
-  }, {
+with open(out_path, "w", encoding="utf-8") as f:
+    f.write("\n\n".join(entries) + ("\n" if entries else ""))
+print(len(entries))
+]]
+
+  -- 1) Get all info file paths in one Papis call, 2) filter & write in one Python call.
+  local cmd = string.format(
+    "papis -l Bibliography list -i --all | python3 -c %s %s %s",
+    vim.fn.shellescape(py_script),
+    vim.fn.shellescape(project_tag),
+    vim.fn.shellescape(bib_file)
+  )
+
+  vim.fn.jobstart({ "sh", "-c", cmd }, {
     stdout_buffered = true,
     stderr_buffered = true,
-
+    on_stdout = function(_, data)
+      if not data then
+        return
+      end
+      local count = vim.trim(table.concat(data, ""))
+      if count ~= "" then
+        vim.schedule(function()
+          vim.notify("Exported " .. count .. " entries → " .. bib_file, vim.log.levels.INFO)
+        end)
+      end
+    end,
     on_stderr = function(_, data)
       if data then
         for _, line in ipairs(data) do
@@ -664,166 +918,231 @@ vim.keymap.set("n", "<leader>pE", function()
         end
       end
     end,
-
-    on_exit = function(_, cache_exit_code)
-      if cache_exit_code ~= 0 then
-        vim.schedule(function()
-          vim.notify("Papis cache refresh failed (exit code " .. cache_exit_code .. ")", vim.log.levels.ERROR)
-        end)
-        return
-      end
-
-      vim.schedule(function()
-        vim.notify("Finding entries tagged " .. project_tag .. "…")
-      end)
-
-      -- Get every document's Papis ID and tags.
-      vim.fn.jobstart({
-        "papis",
-        "-l",
-        "Bibliography",
-        "list",
-        "--all",
-        "--format",
-        "{doc[papis_id]}|{doc[tags]}",
-      }, {
-        stdout_buffered = true,
-        stderr_buffered = true,
-
-        on_stdout = function(_, data)
-          if not data then
-            return
-          end
-
-          local matching_ids = {}
-
-          for _, line in ipairs(data) do
-            if line ~= "" then
-              local id, tags = line:match("^([^|]+)|(.+)$")
-
-              if id and tags then
-                id = vim.trim(id)
-
-                -- Papis prints tags like:
-                -- ['350', 'other']
-                for tag in tags:gmatch("[^%[%],%s]+") do
-                  tag = tag:gsub("'", ""):gsub('"', "")
-
-                  if tag == project_tag then
-                    table.insert(matching_ids, id)
-                    break
-                  end
-                end
-              end
-            end
-          end
-
-          if #matching_ids == 0 then
-            vim.schedule(function()
-              vim.notify("No Papis entries found for tag: " .. project_tag, vim.log.levels.WARN)
-            end)
-            return
-          end
-
-          vim.schedule(function()
-            vim.notify("Exporting " .. #matching_ids .. " entries…")
-          end)
-
-          -- Export each document separately.
-          -- Papis export accepts only one QUERY argument.
-          local function export_next(index)
-            if index > #matching_ids then
-              vim.schedule(function()
-                if vim.fn.filereadable(bib_file) == 1 then
-                  -- Pretty-print the generated BibTeX:
-                  -- put a blank line between entries.
-                  local content = table.concat(vim.fn.readfile(bib_file), "\n")
-
-                  content = content:gsub("}%s*@", "}\n\n@")
-
-                  vim.fn.writefile(vim.split(content, "\n"), bib_file)
-
-                  vim.notify("Bibliography exported → " .. bib_file, vim.log.levels.INFO)
-                else
-                  vim.notify("Bibliography export failed: output file was not created", vim.log.levels.ERROR)
-                end
-              end)
-
-              return
-            end
-
-            local cmd = {
-              "papis",
-              "-l",
-              "Bibliography",
-              "export",
-              "--format",
-              "bibtex",
-              "--out",
-              bib_file,
-            }
-
-            -- Append every entry after the first one.
-            if index > 1 then
-              table.insert(cmd, "--append")
-            end
-
-            table.insert(cmd, "papis_id:" .. matching_ids[index])
-
-            vim.fn.jobstart(cmd, {
-              stdout_buffered = true,
-              stderr_buffered = true,
-
-              on_stderr = function(_, export_data)
-                if export_data then
-                  for _, line in ipairs(export_data) do
-                    if line ~= "" then
-                      vim.schedule(function()
-                        vim.notify("Papis: " .. line, vim.log.levels.WARN)
-                      end)
-                    end
-                  end
-                end
-              end,
-
-              on_exit = function(_, export_exit_code)
-                if export_exit_code ~= 0 then
-                  vim.schedule(function()
-                    vim.notify(
-                      "Bibliography export failed for "
-                        .. matching_ids[index]
-                        .. " (exit code "
-                        .. export_exit_code
-                        .. ")",
-                      vim.log.levels.ERROR
-                    )
-                  end)
-                  return
-                end
-
-                export_next(index + 1)
-              end,
-            })
-          end
-
-          export_next(1)
-        end,
-
-        on_stderr = function(_, data)
-          if data then
-            for _, line in ipairs(data) do
-              if line ~= "" then
-                vim.schedule(function()
-                  vim.notify("Papis: " .. line, vim.log.levels.WARN)
-                end)
-              end
-            end
-          end
-        end,
-      })
-    end,
   })
 end, { desc = "Papis: export project bibliography" })
+-- vim.keymap.set("n", "<leader>pE", function()
+--   local current_dir = vim.fn.expand("%:p:h")
+--   local project_dir = current_dir
+--
+--   -- Walk upward looking for main.tex.
+--   while project_dir ~= "/" do
+--     if vim.fn.filereadable(project_dir .. "/main.tex") == 1 then
+--       break
+--     end
+--
+--     local parent = vim.fn.fnamemodify(project_dir, ":h")
+--
+--     if parent == project_dir then
+--       project_dir = nil
+--       break
+--     end
+--
+--     project_dir = parent
+--   end
+--
+--   if not project_dir then
+--     vim.notify("Could not find project root: no main.tex found", vim.log.levels.ERROR)
+--     return
+--   end
+--
+--   local project_tag = vim.fn.input("Papis tag: ")
+--
+--   if project_tag == "" then
+--     return
+--   end
+--
+--   local bib_file = project_dir .. "/bibliography.bib"
+--
+--   -- Remove the old generated bibliography.
+--   if vim.fn.filereadable(bib_file) == 1 then
+--     vim.fn.delete(bib_file)
+--   end
+--
+--   vim.notify("Refreshing Papis cache…")
+--
+--   vim.fn.jobstart({
+--     "papis",
+--     "-l",
+--     "Bibliography",
+--     "cache",
+--     "reset",
+--   }, {
+--     stdout_buffered = true,
+--     stderr_buffered = true,
+--
+--     on_stderr = function(_, data)
+--       if data then
+--         for _, line in ipairs(data) do
+--           if line ~= "" then
+--             vim.schedule(function()
+--               vim.notify("Papis: " .. line, vim.log.levels.WARN)
+--             end)
+--           end
+--         end
+--       end
+--     end,
+--
+--     on_exit = function(_, cache_exit_code)
+--       if cache_exit_code ~= 0 then
+--         vim.schedule(function()
+--           vim.notify("Papis cache refresh failed (exit code " .. cache_exit_code .. ")", vim.log.levels.ERROR)
+--         end)
+--         return
+--       end
+--
+--       vim.schedule(function()
+--         vim.notify("Finding entries tagged " .. project_tag .. "…")
+--       end)
+--
+--       -- Get every document's Papis ID and tags.
+--       vim.fn.jobstart({
+--         "papis",
+--         "-l",
+--         "Bibliography",
+--         "list",
+--         "--all",
+--         "--format",
+--         "{doc[papis_id]}|{doc[tags]}",
+--       }, {
+--         stdout_buffered = true,
+--         stderr_buffered = true,
+--
+--         on_stdout = function(_, data)
+--           if not data then
+--             return
+--           end
+--
+--           local matching_ids = {}
+--
+--           for _, line in ipairs(data) do
+--             if line ~= "" then
+--               local id, tags = line:match("^([^|]+)|(.+)$")
+--
+--               if id and tags then
+--                 id = vim.trim(id)
+--
+--                 -- Papis prints tags like:
+--                 -- ['350', 'other']
+--                 for tag in tags:gmatch("[^%[%],%s]+") do
+--                   tag = tag:gsub("'", ""):gsub('"', "")
+--
+--                   if tag == project_tag then
+--                     table.insert(matching_ids, id)
+--                     break
+--                   end
+--                 end
+--               end
+--             end
+--           end
+--
+--           if #matching_ids == 0 then
+--             vim.schedule(function()
+--               vim.notify("No Papis entries found for tag: " .. project_tag, vim.log.levels.WARN)
+--             end)
+--             return
+--           end
+--
+--           vim.schedule(function()
+--             vim.notify("Exporting " .. #matching_ids .. " entries…")
+--           end)
+--
+--           -- Export each document separately.
+--           -- Papis export accepts only one QUERY argument.
+--           local function export_next(index)
+--             if index > #matching_ids then
+--               vim.schedule(function()
+--                 if vim.fn.filereadable(bib_file) == 1 then
+--                   -- Pretty-print the generated BibTeX:
+--                   -- put a blank line between entries.
+--                   local content = table.concat(vim.fn.readfile(bib_file), "\n")
+--
+--                   content = content:gsub("}%s*@", "}\n\n@")
+--
+--                   vim.fn.writefile(vim.split(content, "\n"), bib_file)
+--
+--                   vim.notify("Bibliography exported → " .. bib_file, vim.log.levels.INFO)
+--                 else
+--                   vim.notify("Bibliography export failed: output file was not created", vim.log.levels.ERROR)
+--                 end
+--               end)
+--
+--               return
+--             end
+--
+--             local cmd = {
+--               "papis",
+--               "-l",
+--               "Bibliography",
+--               "export",
+--               "--format",
+--               "bibtex",
+--               "--out",
+--               bib_file,
+--             }
+--
+--             -- Append every entry after the first one.
+--             if index > 1 then
+--               table.insert(cmd, "--append")
+--             end
+--
+--             table.insert(cmd, "papis_id:" .. matching_ids[index])
+--
+--             vim.fn.jobstart(cmd, {
+--               stdout_buffered = true,
+--               stderr_buffered = true,
+--
+--               on_stderr = function(_, export_data)
+--                 if export_data then
+--                   for _, line in ipairs(export_data) do
+--                     if line ~= "" then
+--                       vim.schedule(function()
+--                         vim.notify("Papis: " .. line, vim.log.levels.WARN)
+--                       end)
+--                     end
+--                   end
+--                 end
+--               end,
+--
+--               on_exit = function(_, export_exit_code)
+--                 if export_exit_code ~= 0 then
+--                   vim.schedule(function()
+--                     vim.notify(
+--                       "Bibliography export failed for "
+--                         .. matching_ids[index]
+--                         .. " (exit code "
+--                         .. export_exit_code
+--                         .. ")",
+--                       vim.log.levels.ERROR
+--                     )
+--                   end)
+--                   return
+--                 end
+--
+--                 export_next(index + 1)
+--               end,
+--             })
+--           end
+--
+--           export_next(1)
+--         end,
+--
+--         on_stderr = function(_, data)
+--           if data then
+--             for _, line in ipairs(data) do
+--               if line ~= "" then
+--                 vim.schedule(function()
+--                   vim.notify("Papis: " .. line, vim.log.levels.WARN)
+--                 end)
+--               end
+--             end
+--           end
+--         end,
+--       })
+--     end,
+--   })
+-- end, { desc = "Papis: export project bibliography" })
+
+--- Snacks VimTeX
 
 local vimtex_snacks = require("vimtex.snacks")
 local toc_source = vimtex_snacks.source
@@ -926,6 +1245,78 @@ toc_source.finder = function(opts)
 
   return items
 end
+
+--- Snacks VimTeX and commands
 vim.keymap.set("n", "<leader>fs", function()
   require("snacks").vimtex_toc()
 end, { desc = "VimTeX TOC" })
+
+vim.keymap.set("n", "<leader>fo", function()
+  Snacks.picker.commands()
+end, { desc = "Find Commands" })
+
+vim.keymap.set("n", "<leader>fl", function()
+  Snacks.picker.keymaps({
+    layout = {
+      preview = false,
+    },
+  })
+end, { desc = "Find Keymaps" })
+-- Delete without overwriting the unnamed/paste register
+vim.keymap.set({ "n", "x" }, "d", '"_d', { desc = "Delete without yanking" })
+vim.keymap.set("n", "dd", '"_dd', { desc = "Delete line without yanking" })
+vim.keymap.set("n", "D", '"_D', { desc = "Delete to EOL without yanking" })
+
+-- Create finer undo points on spaces and sentence punctuation (great for LaTeX/prose)
+vim.api.nvim_create_autocmd("InsertCharPre", {
+  callback = function()
+    local char = vim.v.char
+    if char == " " or char == "." or char == "," or char == ";" or char == "\n" then
+      vim.cmd("let &undolevels = &undolevels")
+    end
+  end,
+})
+
+--- Snacks stuff
+vim.keymap.set("n", "<leader>qD", function()
+  require("persistence").stop()
+  -- Optional: close open buffers before leaving, or rely on Snacks.dashboard()
+  -- Snacks.bufdelete.all()
+  Snacks.dashboard()
+end, { desc = "Quit Session & Open Dashboard" })
+
+--- Scrollbar
+vim.keymap.set("n", "<leader>vj", function()
+  require("scrollbar").jump()
+end, { desc = "Scrollbar Jump (labels)" })
+
+vim.keymap.set("n", "<leader>vp", function()
+  require("scrollbar").peek()
+end, { desc = "Scrollbar Peek mark" })
+
+vim.keymap.set("n", "<leader>vg", function()
+  require("scrollbar").glance()
+end, { desc = "Scrollbar Glance marks" })
+
+vim.keymap.set("n", "<leader>vt", function()
+  require("scrollbar").toggle()
+end, { desc = "Toggle Scrollbar" })
+
+vim.keymap.set("n", "<leader>vr", function()
+  require("scrollbar").refresh()
+end, { desc = "Refresh Scrollbar" })
+
+vim.keymap.set("n", "<leader>vm", "<cmd>MinimapToggle<cr>", { desc = "Toggle Scrollbar Minimap" })
+
+-- LTeX Language Switcher
+
+vim.keymap.set("n", "<leader>sl", function()
+  _G.select_ltex_language(function(choice)
+    if choice then
+      vim.api.nvim_put({
+        "% LTeX: language=" .. choice,
+        "",
+      }, "l", true, true)
+    end
+  end)
+end, { desc = "Insert LTeX language comment" })
