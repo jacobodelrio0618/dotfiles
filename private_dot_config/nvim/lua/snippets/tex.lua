@@ -114,62 +114,25 @@ return {
     dscr = "Insert project-relative subfile path",
   }, {
     t("\\subfile{"),
-    i(1, "", {
+    i(0, "", {
       node_callbacks = {
         [events.enter] = function(node)
-          local root = LazyVim.root()
+          require("utils.subfile_picker").set_node(node)
 
           vim.schedule(function()
             Snacks.explorer({
-              cwd = root,
-
               on_show = function(picker)
                 vim.schedule(function()
-                  picker:focus("list")
                   picker.input:stopinsert()
+                  picker:focus("list")
                 end)
               end,
-
-              actions = {
-                insert_subfile_path = function(picker)
-                  local item = picker:current()
-
-                  if not item or not item.file or item.dir then
-                    return
-                  end
-
-                  local path = vim.fs.relpath(root, item.file)
-
-                  if not path then
-                    return
-                  end
-
-                  picker:close()
-
-                  vim.schedule(function()
-                    node:set_text({ "./" .. path })
-                  end)
-                end,
-              },
-
-              win = {
-                list = {
-                  keys = {
-                    ["<C-y>"] = {
-                      "insert_subfile_path",
-                      mode = { "n" },
-                      desc = "Insert subfile path",
-                    },
-                  },
-                },
-              },
             })
           end)
         end,
       },
     }),
-    t("}"),
-    i(0),
+    t("} %"),
   }),
   -- s({
   --   trig = "\\subf",

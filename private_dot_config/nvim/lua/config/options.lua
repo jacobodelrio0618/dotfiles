@@ -20,4 +20,9 @@ vim.opt.laststatus = 3
 vim.o.winborder = "single"
 vim.g.autoformat = false
 
+vim.diagnostic.config({
+  update_in_insert = true,
+  underline = true,
+  virtual_text = false,
+})
 -- vim.g.lazyvim_lua_lsp = "emmylua_ls"

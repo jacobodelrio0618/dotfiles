@@ -63,7 +63,7 @@ return {
             return
           end
 
-          -- Recover the original editing window, not the Snacks window.
+          -- Recover the original editing window.
           local win = picker.main
 
           if not vim.api.nvim_win_is_valid(win) then
@@ -80,20 +80,18 @@ return {
           end
 
           local cursor = vim.api.nvim_win_get_cursor(win)
-          local cursor = vim.api.nvim_win_get_cursor(win)
 
           -- Get the VimTeX main document.
           local vimtex = vim.b[buf].vimtex
           local main_file = vimtex and vimtex.tex
 
-          local base
-
-          if main_file and main_file ~= "" then
-            base = vim.fs.dirname(vim.fn.fnamemodify(main_file, ":p"))
-          else
-            local current_file = vim.api.nvim_buf_get_name(buf)
-            base = current_file ~= "" and vim.fs.dirname(current_file) or vim.fn.getcwd()
+          if not main_file or main_file == "" then
+            vim.notify("VimTeX main file not found", vim.log.levels.ERROR)
+            return
           end
+
+          -- Use the directory containing main.tex as the base.
+          local base = vim.fs.dirname(vim.fs.normalize(vim.fn.fnamemodify(main_file, ":p")))
 
           -- Resolve the selected file to an absolute path.
           local file = vim.fs.normalize(vim.fn.fnamemodify(item.file, ":p"))
@@ -105,12 +103,21 @@ return {
             vim.notify("Could not calculate relative path", vim.log.levels.ERROR)
             return
           end
-
           path = "./" .. path
+
+          -- Check whether this was opened from a LuaSnip node.
+          local node = require("utils.subfile_picker").take_node()
 
           picker:close()
 
           vim.schedule(function()
+            if node then
+              -- Insert directly into the LuaSnip node.
+              node:set_text({ path })
+              return
+            end
+
+            -- Otherwise, insert into the original editing buffer.
             if not vim.api.nvim_buf_is_valid(buf) then
               return
             end

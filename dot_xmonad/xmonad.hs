@@ -25,7 +25,7 @@ import Graphics.X11.ExtraTypes.XF86 (xF86XK_PowerOff)
 
 ------------------------------------------------------------------------
 -- Basic config
-myTerminal      = "kitty"
+myTerminal      = "ghostty"
 myFocusFollowsMouse :: Bool
 myFocusFollowsMouse = False
 myClickJustFocuses :: Bool

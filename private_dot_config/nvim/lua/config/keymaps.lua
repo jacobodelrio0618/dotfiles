@@ -150,77 +150,11 @@ end)
 -- =========================
 
 -- local spell_state = {
---   typo_pos = nil, -- { row, col } (0-indexed)
---   orig_len = 0, -- Length of the current word segment being swapped
---   suggestions = nil, -- Table of matching spelling replacements
---   current_idx = 1, -- Track where we are in the list
+--   typo_pos = nil,
+--   orig_len = 0,
+--   suggestions = nil,
+--   current_idx = 1,
 -- }
---
--- local function navigate_spell_suggestions(step)
---   -- 1. Save where we're actively typing (1-indexed for row/col)
---   local insert_pos = vim.api.nvim_win_get_cursor(0)
---
---   -- 2. First invocation: locate previous spelling error
---   if spell_state.typo_pos == nil then
---     -- Explicitly jump back to normal mode briefly to run the movement command
---     vim.cmd("normal! [s")
---
---     local row = vim.fn.line(".") - 1
---     local col = vim.fn.col(".") - 1
---     local bad_word = vim.fn.expand("<cword>")
---
---     spell_state.typo_pos = { row, col }
---     spell_state.orig_len = #bad_word
---     spell_state.suggestions = vim.fn.spellsuggest(bad_word, 15) -- Fetch up to 15 items for better scrolling
---     spell_state.current_idx = 1
---   else
---     -- Update the index based on directional step (1 for next, -1 for previous)
---     local num_suggestions = #spell_state.suggestions
---     if num_suggestions == 0 then
---       print("No suggestions available")
---       return
---     end
---
---     -- Calculate next index with clean 1-based wrapping logic
---     local next_idx = spell_state.current_idx + step
---     if next_idx > num_suggestions then
---       next_idx = 1
---     elseif next_idx < 1 then
---       next_idx = num_suggestions
---     end
---     spell_state.current_idx = next_idx
---   end
---
---   local replacement = spell_state.suggestions[spell_state.current_idx]
---   if not replacement then
---     print("No suggestion found")
---     return
---   end
---
---   -- Notify user of current item and list total
---   print(string.format("Spell: [%d/%d] → %s", spell_state.current_idx, #spell_state.suggestions, replacement))
---
---   -- 3. Replace the text cleanly via API using our tracked coordinates
---   local start_row, start_col = spell_state.typo_pos[1], spell_state.typo_pos[2]
---   local old_line = vim.api.nvim_buf_get_lines(0, start_row, start_row + 1, false)[1] or ""
---   local old_total_len = #old_line
---
---   vim.api.nvim_buf_set_text(0, start_row, start_col, start_row, start_col + spell_state.orig_len, { replacement })
---
---   -- Update our tracking length to match the current replacement length
---   spell_state.orig_len = #replacement
---
---   -- 4. Calculate cursor shift for where you were typing
---   local new_line = vim.api.nvim_buf_get_lines(0, start_row, start_row + 1, false)[1] or ""
---   local delta = #new_line - old_total_len
---
---   local ins_row, ins_col = insert_pos[1], insert_pos[2]
---   if ins_row == start_row + 1 and ins_col >= start_col then
---     ins_col = math.max(0, ins_col + delta)
---   end
---
---   vim.api.nvim_win_set_cursor(0, { ins_row, ins_col })
--- end
 --
 -- local function reset_spell_state()
 --   spell_state.typo_pos = nil
@@ -229,243 +163,265 @@ end)
 --   spell_state.current_idx = 1
 -- end
 --
--- -- Keymaps
--- -- <C-l> initiates/resets and applies suggestion #1
+-- local function navigate_spell_suggestions()
+--   -- Save current insert cursor position
+--   local insert_pos = vim.api.nvim_win_get_cursor(0)
+--
+--   -- Locate previous spelling error
+--   vim.cmd("normal! [s")
+--
+--   local row = vim.fn.line(".") - 1
+--   local col = vim.fn.col(".") - 1
+--
+--   -- Get current line
+--   local line = vim.api.nvim_get_current_line()
+--
+--   -- Get the actual misspelled word from the cursor onwards
+--   local remaining = line:sub(col + 1)
+--   local result = vim.fn.spellbadword(remaining)
+--   local bad_word = result[1]
+--
+--   if bad_word == "" then
+--     print("No spelling error found")
+--     return
+--   end
+--
+--   -- Find the exact byte position of the misspelled word
+--   local word_start = line:find(bad_word, col + 1, true)
+--
+--   if not word_start then
+--     print("Could not locate misspelled word")
+--     return
+--   end
+--
+--   local start_col = word_start - 1
+--   local orig_len = #bad_word
+--
+--   -- Get spelling suggestions
+--   local suggestions = vim.fn.spellsuggest(bad_word, 15)
+--
+--   if #suggestions == 0 then
+--     print("No suggestions available")
+--     return
+--   end
+--
+--   local replacement = suggestions[1]
+--
+--   -- Notify user
+--   -- print(string.format(
+--   --     "Spell: %s",
+--   --     #suggestions,
+--   --     replacement
+--   -- ))
+--
+--   -- Calculate original line length
+--   local old_line = line
+--   local old_total_len = #old_line
+--
+--   -- Replace ONLY the actual misspelled word
+--   vim.api.nvim_buf_set_text(0, row, start_col, row, start_col + orig_len, { replacement })
+--
+--   -- Calculate cursor displacement
+--   local new_line = vim.api.nvim_get_current_line()
+--   local delta = #new_line - old_total_len
+--
+--   local ins_row, ins_col = unpack(insert_pos)
+--
+--   -- Restore original insert cursor position
+--   if ins_row == row + 1 and ins_col >= start_col then
+--     ins_col = math.max(0, ins_col + delta)
+--   end
+--
+--   -- Ensure cursor remains within the line
+--   ins_col = math.min(ins_col, #new_line)
+--
+--   vim.api.nvim_win_set_cursor(0, { ins_row, ins_col })
+-- end
+--
+-- -- Ctrl-L: Apply first spelling suggestion
 -- vim.keymap.set("i", "<C-l>", function()
---   reset_spell_state()
---   navigate_spell_suggestions(0)
--- end, { desc = "Previous typo → suggest first option" })
---
--- -- <C-g> cycles forward (next suggestion)
--- vim.keymap.set("i", "<C-g>", function()
---   navigate_spell_suggestions(1)
--- end, { desc = "Next spelling suggestion" })
---
--- -- <C-h> cycles backward (previous suggestion)
--- vim.keymap.set("i", "<C-h>", function()
---   navigate_spell_suggestions(-1)
--- end, { desc = "Previous spelling suggestion" })
+--   navigate_spell_suggestions()
+-- end, {
+--   desc = "Previous typo → apply spelling suggestion",
+-- })
 
-local spell_state = {
-  typo_pos = nil,
-  orig_len = 0,
-  suggestions = nil,
-  current_idx = 1,
-}
+--- LTEX SPELL ---
 
-local function reset_spell_state()
-  spell_state.typo_pos = nil
-  spell_state.orig_len = 0
-  spell_state.suggestions = nil
-  spell_state.current_idx = 1
-end
-
-local function navigate_spell_suggestions()
-  -- Save current insert cursor position
-  local insert_pos = vim.api.nvim_win_get_cursor(0)
-
-  -- Locate previous spelling error
-  vim.cmd("normal! [s")
-
-  local row = vim.fn.line(".") - 1
-  local col = vim.fn.col(".") - 1
-
-  -- Get current line
-  local line = vim.api.nvim_get_current_line()
-
-  -- Get the actual misspelled word from the cursor onwards
-  local remaining = line:sub(col + 1)
-  local result = vim.fn.spellbadword(remaining)
-  local bad_word = result[1]
-
-  if bad_word == "" then
-    print("No spelling error found")
-    return
-  end
-
-  -- Find the exact byte position of the misspelled word
-  local word_start = line:find(bad_word, col + 1, true)
-
-  if not word_start then
-    print("Could not locate misspelled word")
-    return
-  end
-
-  local start_col = word_start - 1
-  local orig_len = #bad_word
-
-  -- Get spelling suggestions
-  local suggestions = vim.fn.spellsuggest(bad_word, 15)
-
-  if #suggestions == 0 then
-    print("No suggestions available")
-    return
-  end
-
-  local replacement = suggestions[1]
-
-  -- Notify user
-  -- print(string.format(
-  --     "Spell: %s",
-  --     #suggestions,
-  --     replacement
-  -- ))
-
-  -- Calculate original line length
-  local old_line = line
-  local old_total_len = #old_line
-
-  -- Replace ONLY the actual misspelled word
-  vim.api.nvim_buf_set_text(0, row, start_col, row, start_col + orig_len, { replacement })
-
-  -- Calculate cursor displacement
-  local new_line = vim.api.nvim_get_current_line()
-  local delta = #new_line - old_total_len
-
-  local ins_row, ins_col = unpack(insert_pos)
-
-  -- Restore original insert cursor position
-  if ins_row == row + 1 and ins_col >= start_col then
-    ins_col = math.max(0, ins_col + delta)
-  end
-
-  -- Ensure cursor remains within the line
-  ins_col = math.min(ins_col, #new_line)
-
-  vim.api.nvim_win_set_cursor(0, { ins_row, ins_col })
-end
-
--- Ctrl-L: Apply first spelling suggestion
+--- Spell quick fix in insert ---
 vim.keymap.set("i", "<C-l>", function()
-  navigate_spell_suggestions()
-end, {
-  desc = "Previous typo → apply first spelling suggestion",
-})
-
---- SPELL ---
-
-local prose_group = vim.api.nvim_create_augroup("ProseSpellKeymaps", { clear = true })
-
-_G.ProseSpell = _G.ProseSpell or {}
-
-local function spell_target(buf, direction)
-  local view = vim.fn.winsaveview()
-  local prev_wrapscan = vim.o.wrapscan
-  vim.o.wrapscan = false
-
-  local cmd = direction == "prev" and "normal! [s" or "normal! ]s"
-  local ok = pcall(function()
-    vim.cmd("silent! " .. cmd)
-  end)
-
-  local pos = vim.api.nvim_win_get_cursor(0)
-  vim.o.wrapscan = prev_wrapscan
-  vim.fn.winrestview(view)
-
-  if not ok or (pos[1] == view.lnum and pos[2] == view.col) then
-    return nil
-  end
-  return { pos[1] - 1, pos[2] } -- 0-indexed (line, col)
-end
-
-local function diag_target(buf, direction)
-  local cur = vim.api.nvim_win_get_cursor(0)
-  local cur_line, cur_col = cur[1] - 1, cur[2]
-  local diags = vim.diagnostic.get(buf, {
-    severity = {
-      vim.diagnostic.severity.ERROR,
-      vim.diagnostic.severity.WARN,
-      vim.diagnostic.severity.INFO,
-      vim.diagnostic.severity.HINT,
-    },
-  })
-
-  local best = nil
-  for _, d in ipairs(diags) do
-    local dl, dc = d.lnum, d.col
-    if direction == "next" then
-      if dl > cur_line or (dl == cur_line and dc > cur_col) then
-        if not best or dl < best[1] or (dl == best[1] and dc < best[2]) then
-          best = { dl, dc }
-        end
-      end
-    else
-      if dl < cur_line or (dl == cur_line and dc < cur_col) then
-        if not best or dl > best[1] or (dl == best[1] and dc > best[2]) then
-          best = { dl, dc }
-        end
-      end
-    end
-  end
-  return best
-end
-
-local function compare_pos(a, b)
-  if a[1] ~= b[1] then
-    return a[1] < b[1]
-  end
-  return a[2] < b[2]
-end
-
-function _G.ProseSpell.jump_and_actions(direction)
   local buf = vim.api.nvim_get_current_buf()
-  local sp = spell_target(buf, direction)
-  local dg = diag_target(buf, direction)
+  local win = vim.api.nvim_get_current_win()
+  local cursor = vim.api.nvim_win_get_cursor(win)
+  local cursor_row, cursor_col = cursor[1] - 1, cursor[2]
 
-  local chosen = nil
-  if sp and dg then
-    if direction == "next" then
-      chosen = compare_pos(sp, dg) and sp or dg
-    else
-      chosen = compare_pos(dg, sp) and dg or sp
-    end
-  else
-    chosen = sp or dg
-  end
+  local client = vim.lsp.get_clients({
+    bufnr = buf,
+    name = "ltex",
+    method = "textDocument/codeAction",
+  })[1]
 
-  if not chosen then
+  if not client then
+    vim.notify("LTeX code actions are unavailable", vim.log.levels.WARN)
     return
   end
 
-  vim.api.nvim_win_set_cursor(0, { chosen[1] + 1, chosen[2] })
-  vim.lsp.buf.code_action()
-end
+  -- Find the nearest spelling diagnostic before the cursor.
+  local previous
 
-vim.api.nvim_create_autocmd("FileType", {
-  group = prose_group,
-  pattern = { "tex", "bib", "markdown", "text", "gitcommit" },
-  callback = function(ev)
-    local buf = ev.buf
-    vim.opt_local.spell = true
-    vim.opt_local.spelllang = { "it", "en" }
+  for _, diag in ipairs(vim.diagnostic.get(buf)) do
+    local raw = diag.user_data and diag.user_data.lsp
+    local code = tostring(diag.code or "")
 
-    vim.keymap.set("n", "<C-g>", function()
-      _G.ProseSpell.jump_and_actions("prev")
-    end, { buffer = buf, desc = "Prev spell/hint + code actions" })
+    local is_spelling =
+      raw
+      and (
+        code:match("^MORFOLOGIK")
+        or diag.message:lower():find("spelling", 1, true)
+      )
 
-    vim.keymap.set("n", "<C-h>", function()
-      _G.ProseSpell.jump_and_actions("next")
-    end, { buffer = buf, desc = "Next spell/hint + code actions" })
+    local before_cursor =
+      diag.lnum < cursor_row
+      or (diag.lnum == cursor_row and diag.col < cursor_col)
 
-    vim.keymap.set("n", "<leader>z+", function()
-      vim.lsp.buf.code_action({
-        filter = function(action)
-          local title = (action.title or ""):lower()
-          return title:find("dictionary", 1, true) ~= nil or title:find("add", 1, true) == 1
-        end,
-        apply = false,
+    if is_spelling and before_cursor then
+      if not previous
+        or diag.lnum > previous.lnum
+        or (diag.lnum == previous.lnum and diag.col > previous.col)
+      then
+        previous = diag
+      end
+    end
+  end
+
+  if not previous then
+    vim.notify("No previous LTeX spelling mistake found", vim.log.levels.INFO)
+    return
+  end
+
+  local raw_diag = previous.user_data.lsp
+  local range = raw_diag.range
+
+  if not range then
+    vim.notify("LTeX diagnostic has no range", vim.log.levels.ERROR)
+    return
+  end
+
+  local start_row = range.start.line
+  local start_col = range.start.character
+  local end_row = range["end"].line
+  local end_col = range["end"].character
+
+  -- Save the original cursor position and text.
+  local original_cursor = cursor_col
+  local original_line = vim.api.nvim_buf_get_lines(
+    buf,
+    cursor_row,
+    cursor_row + 1,
+    false
+  )[1]
+
+  vim.cmd("stopinsert")
+
+  local params = {
+    textDocument = vim.lsp.util.make_text_document_params(buf),
+    range = range,
+    context = {
+      diagnostics = { raw_diag },
+      only = { "quickfix" },
+    },
+  }
+
+  local function restore_cursor()
+    vim.schedule(function()
+      if not vim.api.nvim_buf_is_valid(buf)
+        or not vim.api.nvim_win_is_valid(win)
+      then
+        return
+      end
+
+      local new_line = vim.api.nvim_buf_get_lines(
+        buf,
+        cursor_row,
+        cursor_row + 1,
+        false
+      )[1]
+
+      local difference = 0
+
+      if start_row == cursor_row and end_row == cursor_row then
+        local old_word = original_line:sub(start_col + 1, end_col)
+        local new_word = new_line:sub(
+          start_col + 1,
+          start_col + #old_word
+        )
+
+        difference = #new_word - #old_word
+      end
+
+      vim.api.nvim_set_current_win(win)
+      vim.api.nvim_win_set_cursor(win, {
+        cursor_row + 1,
+        math.max(0, original_cursor + difference),
       })
-    end, { buffer = buf, desc = "Add word to LTeX dictionary" })
 
-    vim.keymap.set("n", "<leader>z-", function()
-      local ltex_dict = vim.fn.stdpath("config") .. "/ltex/dictionary.it.txt"
-      local spell_dict = vim.fn.stdpath("config") .. "/spell/it.utf-8.add"
-      local target = vim.fn.filereadable(ltex_dict) == 1 and ltex_dict or spell_dict
-      vim.fn.mkdir(vim.fn.fnamemodify(target, ":h"), "p")
-      vim.cmd("botright split " .. vim.fn.fnameescape(target))
-    end, { buffer = buf, desc = "Split edit dictionary" })
-  end,
-})
+      vim.cmd("startinsert!")
+    end)
+  end
+
+  client:request("textDocument/codeAction", params, function(err, actions)
+    if err or not actions or #actions == 0 then
+      vim.notify("No LTeX suggestions available", vim.log.levels.INFO)
+      restore_cursor()
+      return
+    end
+
+    vim.ui.select(actions, {
+      prompt = "LTeX spelling suggestions:",
+      format_item = function(action)
+        return action.title
+      end,
+    }, function(action)
+      if not action then
+        restore_cursor()
+        return
+      end
+
+      local function apply(selected)
+        if selected.edit then
+          vim.lsp.util.apply_workspace_edit(
+            selected.edit,
+            client.offset_encoding
+          )
+        end
+
+        if selected.command then
+          client:exec_cmd(
+            type(selected.command) == "table" and selected.command or selected,
+            { bufnr = buf, client_id = client.id }
+          )
+        end
+
+        restore_cursor()
+      end
+
+      if not (action.edit or action.command)
+        and client:supports_method("codeAction/resolve")
+      then
+        client:request("codeAction/resolve", action, function(resolve_err, resolved)
+          if resolve_err or not resolved then
+            vim.notify("Could not resolve LTeX suggestion", vim.log.levels.ERROR)
+            restore_cursor()
+            return
+          end
+
+          apply(resolved)
+        end, buf)
+      else
+        apply(action)
+      end
+    end)
+  end, buf)
+end, { desc = "Previous LTeX spelling suggestion" })
 
 --- FORMATTING ---
 
